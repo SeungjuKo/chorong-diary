@@ -38,7 +38,60 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
   padding: 0 175px 18px 0;
   border-bottom: 2px solid var(--ink);
 }
+.cover-meta { display: flex; align-items: center; gap: 12px; }
 .cover h1 { font-size: 17px; font-weight: 500; }
+.lock-button {
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.gate {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 18px;
+}
+.gate-card {
+  width: min(360px, 100%);
+  padding: 32px 24px 28px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+}
+.gate-portrait {
+  display: block;
+  width: 92px;
+  height: auto;
+  margin: 0 auto 16px;
+}
+.gate-card h1 { font-size: 20px; font-weight: 600; text-align: center; }
+.gate-desc { margin-top: 8px; color: var(--muted); font-size: 14px; text-align: center; }
+.gate-form { display: grid; gap: 10px; margin-top: 20px; }
+.gate-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+.gate-form input:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; border-color: var(--green); }
+#gate-submit {
+  min-height: 44px;
+  border-radius: 3px;
+  background: var(--green);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+}
+#gate-submit:disabled { opacity: .6; cursor: wait; }
+.gate-error:not(:empty) { margin-top: 12px; color: #9c2b23; font-size: 13px; text-align: center; }
 #month-title {
   margin: 7px 0 0 -0.04em;
   font-size: clamp(42px, 6.2vw, 72px);
@@ -108,7 +161,10 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 #viewer { max-width: 95vw; max-height: 95vh; margin: auto; border: 0; padding: 0; background: transparent; }
 #viewer::backdrop { background: rgb(19 22 19 / 90%); }
 #viewer-image { display: block; max-width: 94vw; max-height: 85vh; object-fit: contain; }
-#close-viewer { display: block; min-height: 44px; min-width: 44px; margin-left: auto; color: white; }
+.viewer-bar { display: flex; justify-content: flex-end; gap: 8px; }
+#delete-photo, #close-viewer { min-height: 44px; min-width: 44px; padding: 0 10px; color: white; font-size: 14px; }
+#delete-photo { color: #f2b8b5; }
+#delete-photo:disabled { opacity: .5; cursor: wait; }
 @media (hover: hover) {
   .controls button:hover { color: var(--green); background: #edf0e9; }
   .day:not(.is-selected):hover { background: #eeede7; }

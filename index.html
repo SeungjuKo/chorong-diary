@@ -19,9 +19,26 @@
   <script defer src="app.js"></script>
 </head>
 <body>
-  <main class="diary" id="top">
+  <section id="gate" class="gate" hidden aria-labelledby="gate-title">
+    <div class="gate-card">
+      <img class="gate-portrait" src="chorong.png" alt="그린칙코뉴어 초롱이" width="120" height="155">
+      <h1 id="gate-title">초롱이의 사진일기</h1>
+      <p id="gate-description" class="gate-desc"></p>
+      <form id="gate-form" class="gate-form" novalidate>
+        <input id="pin-input" type="password" inputmode="numeric" autocomplete="current-password" placeholder="비밀번호 (4자 이상)" minlength="4" maxlength="20" required>
+        <input id="pin-confirm" type="password" inputmode="numeric" autocomplete="new-password" placeholder="비밀번호 한 번 더 입력" minlength="4" maxlength="20" hidden>
+        <button id="gate-submit" type="submit">열기</button>
+      </form>
+      <p id="gate-error" class="gate-error" role="alert"></p>
+    </div>
+  </section>
+
+  <main class="diary" id="top" hidden>
     <header class="cover">
-      <h1>초롱이의 사진일기</h1>
+      <div class="cover-meta">
+        <h1>초롱이의 사진일기</h1>
+        <button type="button" id="lock-button" class="lock-button">잠그기</button>
+      </div>
       <h2 id="month-title" aria-live="polite"></h2>
       <img class="portrait" src="chorong.png" alt="그린칙코뉴어 초롱이" width="558" height="720">
     </header>
@@ -53,7 +70,10 @@
     </section>
   </main>
   <dialog id="viewer" aria-label="사진 크게 보기">
-    <button id="close-viewer" aria-label="닫기" type="button">닫기</button>
+    <div class="viewer-bar">
+      <button id="delete-photo" type="button">삭제</button>
+      <button id="close-viewer" aria-label="닫기" type="button">닫기</button>
+    </div>
     <img id="viewer-image" alt="">
   </dialog>
 </body>
