@@ -1,0 +1,128 @@
+:root {
+  color-scheme: light;
+  --paper: #faf9f5;
+  --ink: #282a25;
+  --muted: #64665e;
+  --line: #c9cbc1;
+  --green: #31553c;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+h1, h2, p { margin: 0; }
+button {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.diary { width: min(960px, calc(100% - 96px)); margin: 0 auto; padding: 32px 0 60px; }
+.cover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 164px;
+  padding: 0 175px 18px 0;
+  border-bottom: 2px solid var(--ink);
+}
+.cover h1 { font-size: 17px; font-weight: 500; }
+#month-title {
+  margin: 7px 0 0 -0.04em;
+  font-size: clamp(42px, 6.2vw, 72px);
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+}
+.portrait {
+  position: absolute;
+  right: 18px;
+  bottom: 0;
+  width: auto;
+  height: 100%;
+  max-width: 31%;
+  object-fit: contain;
+  object-position: bottom right;
+}
+.controls { display: flex; align-items: center; justify-content: flex-end; padding: 2px 0; }
+.controls button { display: grid; place-items: center; min-width: 44px; min-height: 44px; font-size: 14px; }
+.chevron { width: 8px; height: 8px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.chevron.previous { transform: rotate(-135deg); }
+.weekdays, #calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.weekdays { color: var(--muted); font-size: 13px; }
+.weekdays span { padding: 1px 0 8px 10px; }
+.day {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  height: clamp(52px, 6vw, 72px);
+  padding: 5px 0 0 4px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.day-number {
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  min-width: 28px;
+  height: 28px;
+  font-size: 16px;
+  line-height: 1;
+}
+.day.is-outside { color: #77796e; }
+.is-today .day-number { text-decoration: underline; text-underline-offset: 4px; }
+.is-selected { background: #edf0e9; border-top-color: var(--green); }
+.is-selected .day-number { color: #fff; background: var(--green); border-radius: 50%; }
+.day:focus-visible { z-index: 1; outline-offset: -2px; }
+.day-thumb { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: cover; }
+.has-photo:not(.is-selected) .day-number { background: var(--paper); border-radius: 50%; }
+.day-count { position: absolute; right: 5px; bottom: 4px; padding: 0 4px; background: #222820de; color: white; font-size: 12px; }
+#album { border-top: 2px solid var(--ink); padding: 20px 0 0; scroll-margin-top: 12px; }
+.album-heading, .date-summary { display: flex; align-items: center; }
+.album-heading { justify-content: space-between; gap: 12px; }
+.date-summary { flex-wrap: wrap; gap: 3px 14px; }
+#day-title { font-size: clamp(20px, 2.2vw, 26px); font-weight: 600; line-height: 1.3; }
+#photo-count, #empty-state, #status { color: var(--muted); font-size: 14px; }
+#album:has(#empty-state:not([hidden])) #photo-count { display: none; }
+#upload { flex: none; min-height: 44px; padding: 0 17px; background: var(--green); color: #fff; font-size: 14px; border-radius: 3px; }
+#upload:disabled { opacity: .6; cursor: wait; }
+#empty-state, #status:not(:empty) { margin-top: 12px; }
+#gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+#gallery:not(:empty) { margin-top: 20px; }
+.photo { aspect-ratio: 1; overflow: hidden; }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#viewer { max-width: 95vw; max-height: 95vh; margin: auto; border: 0; padding: 0; background: transparent; }
+#viewer::backdrop { background: rgb(19 22 19 / 90%); }
+#viewer-image { display: block; max-width: 94vw; max-height: 85vh; object-fit: contain; }
+#close-viewer { display: block; min-height: 44px; min-width: 44px; margin-left: auto; color: white; }
+@media (hover: hover) {
+  .controls button:hover { color: var(--green); background: #edf0e9; }
+  .day:not(.is-selected):hover { background: #eeede7; }
+  #upload:hover { background: #233e2c; }
+}
+@media (max-width: 700px) {
+  .diary { width: calc(100% - 36px); padding: 16px 0 40px; }
+  .cover { min-height: 122px; padding: 0 27% 16px 0; }
+  .cover h1 { font-size: 15px; }
+  #month-title { font-size: clamp(29px, 7.8vw, 46px); }
+  .portrait { right: 0; max-width: 27%; }
+  .weekdays span { padding-left: 5px; }
+  .day { height: clamp(48px, 10vw, 62px); padding: 4px 0 0; }
+  .day-number { min-width: 24px; height: 24px; font-size: 14px; }
+  #album { padding-top: 16px; }
+  #gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+}
