@@ -16,7 +16,28 @@
   let saving = false;
   let gateMode = 'unlock';
 
+  let favorites = [];
+  let memories = [];
+  let favoritesRequest = 0;
+  let memoryRequest = 0;
+  let session = 0;
+
   function showGate(mode, message = '') {
+    session++;
+    loadNumber++;
+    favoritesRequest++;
+    memoryRequest++;
+    favorites = [];
+    memories = [];
+    photosByDate.clear();
+    ready = false;
+    byId('memory').hidden = true;
+    byId('memory-image').removeAttribute('src');
+    byId('favorites-gallery').replaceChildren();
+    byId('gallery').replaceChildren();
+    byId('calendar-grid').replaceChildren();
+    if (byId('undated-dialog').open) byId('undated-dialog').close();
+    if (byId('viewer').open) byId('viewer').close();
     gateMode = mode;
     byId('top').hidden = true;
     byId('gate').hidden = false;
@@ -37,6 +58,8 @@
   function showDiary() {
     byId('gate').hidden = true;
     byId('top').hidden = false;
+    switchView(false);
+    loadMemory();
   }
 
   function calendarDates() {
@@ -52,7 +75,7 @@
     const today = dateKey(new Date());
     const current = dateKey(selected);
     const grid = document.createDocumentFragment();
-    byId('month-title').textContent = selected.getFullYear() + '년 ' + (selected.getMonth() + 1) + '월';
+    updateHeading();
 
     for (const date of calendarDates()) {
       const key = dateKey(date);
@@ -94,6 +117,10 @@
     byId('photo-count').textContent = ready ? '사진 ' + records.length + '장' : '';
     byId('empty-state').hidden = !ready || records.length > 0;
     byId('upload').disabled = saving || !ready;
+    renderGallery('gallery', records);
+  }
+
+  function renderGallery(id, records) {
     const gallery = document.createDocumentFragment();
     for (const [index, record] of records.entries()) {
       const button = document.createElement('button');
@@ -108,8 +135,83 @@
       button.append(image);
       gallery.append(button);
     }
-    byId('gallery').replaceChildren(gallery);
+    byId(id).replaceChildren(gallery);
   }
+
+  function updateHeading() {
+    byId('month-title').textContent = byId('favorites-view').hidden
+      ? selected.getFullYear() + '년 ' + (selected.getMonth() + 1) + '월'
+      : '즐겨찾기';
+  }
+
+  function switchView(starred) {
+    byId('calendar-view').hidden = starred;
+    byId('favorites-view').hidden = !starred;
+    byId('calendar-tab').setAttribute('aria-pressed', String(!starred));
+    byId('favorites-tab').setAttribute('aria-pressed', String(starred));
+    updateHeading();
+    if (starred) loadFavorites();
+  }
+
+  function renderFavorites() {
+    renderGallery('favorites-gallery', favorites);
+    byId('favorites-status').textContent = favorites.length ? '' : '별표를 누른 사진이 여기에 모여요.';
+  }
+
+  async function loadFavorites() {
+    const request = ++favoritesRequest;
+    favorites = [];
+    byId('favorites-gallery').replaceChildren();
+    byId('favorites-status').textContent = '사진을 불러오는 중입니다.';
+    try {
+      const records = await window.photoStore.listFavorites();
+      if (request !== favoritesRequest) return;
+      favorites = records;
+      renderFavorites();
+    } catch (error) {
+      if (request !== favoritesRequest) return;
+      if (error.unauthorized) return showGate('unlock', '비밀번호를 다시 입력해 주세요.');
+      byId('favorites-status').textContent = '즐겨찾기를 불러오지 못했어요. 즐겨찾기를 다시 눌러 주세요.';
+    }
+  }
+
+  async function loadMemory() {
+    const request = ++memoryRequest;
+    const today = new Date();
+    const yearAgo = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate());
+    if (yearAgo.getMonth() !== today.getMonth()) return;
+    const key = dateKey(yearAgo);
+    try {
+      const records = await window.photoStore.listRange(key, key);
+      if (request !== memoryRequest) return;
+      memories = records;
+      byId('memory').hidden = !records.length;
+      if (records.length) byId('memory-image').src = records[0].url;
+    } catch (error) {
+      if (request !== memoryRequest) return;
+      byId('memory').hidden = true;
+      if (error.unauthorized) showGate('unlock', '비밀번호를 다시 입력해 주세요.');
+    }
+  }
+
+  byId('calendar-tab').onclick = () => switchView(false);
+  byId('favorites-tab').onclick = () => switchView(true);
+  byId('memory-open').onclick = () => window.photoViewer.open(memories, 0);
+  window.addEventListener('photo-unauthorized', () => showGate('unlock', '비밀번호를 다시 입력해 주세요.'));
+  window.addEventListener('photo-updated', ({ detail }) => {
+    for (const list of [...photosByDate.values(), memories, favorites]) {
+      const record = list.find(item => item.id === detail.id);
+      if (record) Object.assign(record, detail);
+    }
+    if (detail.favorite === false) favorites = favorites.filter(item => item.id !== detail.id);
+    if (!byId('favorites-view').hidden) {
+      if (detail.favorite === true && !favorites.some(item => item.id === detail.id)) {
+        loadFavorites();
+      } else {
+        renderFavorites();
+      }
+    }
+  });
 
   async function loadMonth(message = '') {
     const version = ++loadNumber;
@@ -174,11 +276,30 @@
     });
   }
 
+  function chooseMissingDate(count, key) {
+    const dialog = byId('undated-dialog');
+    const input = byId('undated-date');
+    byId('undated-info').textContent = '촬영일 정보가 없는 사진 ' + count + '장을 어느 날짜에 담을까요?';
+    input.value = key;
+    dialog.returnValue = '';
+    return new Promise(resolve => {
+      byId('undated-apply').onclick = event => {
+        event.preventDefault();
+        if (input.value && input.reportValidity()) dialog.close('apply');
+      };
+      byId('undated-cancel').onclick = event => { event.preventDefault(); dialog.close(); };
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'apply' ? input.value : null), { once: true });
+      dialog.showModal();
+    });
+  }
+
   async function upload(files, key) {
     if (!files.length || saving) return;
     saving = true;
     byId('upload').disabled = true;
     byId('status').textContent = '클라우드에 사진을 올리는 중입니다.';
+    const activeSession = session;
+    const photos = [];
     const groups = new Map();
     const saved = [];
     let skipped = 0;
@@ -191,14 +312,24 @@
           continue;
         }
         const captureDate = await window.readCaptureDate(file);
-        const date = captureDate || key;
+        photos.push({ file, captureDate });
+      }
+      if (activeSession !== session) return;
+      const missing = photos.filter(photo => !photo.captureDate).length;
+      const fallback = missing ? await chooseMissingDate(missing, key) : key;
+      if (!fallback) {
+        byId('status').textContent = '사진 추가를 취소했습니다.';
+        return;
+      }
+      for (const { file, captureDate } of photos) {
+        const date = captureDate || fallback;
         if (!groups.has(date)) groups.set(date, { date, files: [], undated: 0 });
         const group = groups.get(date);
         group.files.push(file);
         if (!captureDate) group.undated++;
       }
       for (const group of groups.values()) {
-        if (byId('top').hidden) return;
+        if (activeSession !== session) return;
         await window.photoStore.add(group.date, group.files);
         saved.push(group);
       }
@@ -210,7 +341,7 @@
       saving = false;
       byId('upload').disabled = !ready;
     }
-    if (byId('top').hidden) return;
+    if (activeSession !== session) return;
     const report = [];
     if (saved.length) {
       report.push('저장 완료 · ' + saved.map(group => group.date + ' (' + group.files.length + '장)').join(', '));
@@ -229,6 +360,8 @@
         const [year, month, day] = saved[0].date.split('-').map(Number);
         selected = new Date(year, month - 1, day);
       }
+      switchView(false);
+      loadMemory();
       await loadMonth(message);
     } else {
       byId('status').textContent = message;
@@ -280,7 +413,7 @@
     const [year, month, day] = button.dataset.date.split('-').map(Number);
     selectDate(new Date(year, month - 1, day));
     byId('calendar-grid').querySelector('.is-selected')?.focus({ preventScroll: true });
-    if (byId('upload').getBoundingClientRect().bottom > window.innerHeight) {
+    if (byId('day-title').getBoundingClientRect().bottom > window.innerHeight) {
       byId('album').scrollIntoView({ block: 'start' });
     }
   });
@@ -297,12 +430,13 @@
   };
 
   const viewer = byId('viewer');
-  byId('gallery').addEventListener('click', event => {
+  function openThumbnail(event, records) {
     const button = event.target.closest('button[data-index]');
     if (!button) return;
-    const records = photosByDate.get(dateKey(selected)) || [];
     window.photoViewer.open(records, Number(button.dataset.index));
-  });
+  }
+  byId('gallery').onclick = event => openThumbnail(event, photosByDate.get(dateKey(selected)) || []);
+  byId('favorites-gallery').onclick = event => openThumbnail(event, favorites);
 
   byId('delete-photo').onclick = async () => {
     const record = window.photoViewer.current();
@@ -310,8 +444,10 @@
     const targetId = record.id;
     window.photoViewer.setBusy(true);
     try {
-      await window.photoStore.remove(targetId);
+      await window.photoStore.remove(targetId, record.date);
       viewer.close();
+      if (!byId('favorites-view').hidden) loadFavorites();
+      loadMemory();
       await loadMonth('사진을 삭제했습니다.');
     } catch (error) {
       window.photoViewer.setBusy(false);
@@ -320,7 +456,7 @@
         showGate('unlock', '로그인이 만료되었습니다. 비밀번호를 다시 입력해 주세요.');
         return;
       }
-      byId('status').textContent = error?.message || '사진을 삭제하지 못했습니다.';
+      byId('edit-status').textContent = error?.message || '사진을 삭제하지 못했습니다.';
     }
   };
 

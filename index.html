@@ -45,35 +45,60 @@
       <img class="portrait" src="chorong.png" alt="그린칙코뉴어 초롱이" width="558" height="720">
     </header>
 
-    <section class="calendar" id="journal" aria-labelledby="month-title">
-      <div class="controls" role="group" aria-label="달력 이동">
-        <button type="button" id="prev-month" aria-label="이전 달"><span class="chevron previous" aria-hidden="true"></span></button>
-        <button type="button" id="today">오늘</button>
-        <button type="button" id="next-month" aria-label="다음 달"><span class="chevron" aria-hidden="true"></span></button>
-      </div>
-      <div class="weekdays" aria-hidden="true">
-        <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
-      </div>
-      <div id="calendar-grid"></div>
-    </section>
-
-    <section id="album" aria-labelledby="day-title">
-      <div class="album-heading">
-        <div class="date-summary">
-          <h2 id="day-title"></h2>
-          <p id="photo-count"></p>
+    <div class="diary-toolbar">
+      <nav aria-label="사진 보기">
+        <button type="button" id="calendar-tab" aria-controls="calendar-view" aria-pressed="true">달력</button>
+        <button type="button" id="favorites-tab" aria-controls="favorites-view" aria-pressed="false">즐겨찾기</button>
+      </nav>
+      <input id="file-input" type="file" accept="image/*" multiple hidden>
+      <button id="upload" type="button">사진 추가</button>
+    </div>
+    <p id="status" role="status"></p>
+    <div id="calendar-view">
+      <section class="calendar" id="journal" aria-labelledby="month-title">
+        <div class="controls" role="group" aria-label="달력 이동">
+          <button type="button" id="prev-month" aria-label="이전 달"><span class="chevron previous" aria-hidden="true"></span></button>
+          <button type="button" id="today">오늘</button>
+          <button type="button" id="next-month" aria-label="다음 달"><span class="chevron" aria-hidden="true"></span></button>
         </div>
-        <input id="file-input" type="file" accept="image/*" multiple hidden>
-        <button id="upload" type="button">사진 올리기</button>
-      </div>
-      <p id="empty-state" hidden>이날의 사진이 아직 없어요.</p>
-      <div id="gallery"></div>
-      <p id="status" role="status"></p>
+        <div class="weekdays" aria-hidden="true">
+          <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+        </div>
+        <div id="calendar-grid"></div>
+      </section>
+
+      <section id="album" aria-labelledby="day-title">
+        <div class="album-heading">
+          <div class="date-summary">
+            <h2 id="day-title"></h2>
+            <p id="photo-count"></p>
+          </div>
+        </div>
+        <p id="empty-state" hidden>이날의 사진이 아직 없어요.</p>
+        <div id="gallery"></div>
+      </section>
+      <section id="memory" aria-label="작년 오늘의 초롱이" hidden>
+        <button id="memory-open" type="button"><img id="memory-image" alt=""><span>작년 오늘의 초롱이</span><span class="chevron" aria-hidden="true"></span></button>
+      </section>
+    </div>
+    <section id="favorites-view" aria-labelledby="favorites-tab" hidden>
+      <p id="favorites-status" role="status"></p>
+      <div id="favorites-gallery"></div>
     </section>
   </main>
+  <dialog id="undated-dialog" aria-labelledby="undated-title">
+    <h2 id="undated-title">촬영일이 없는 사진</h2>
+    <p id="undated-info"></p>
+    <label for="undated-date">저장할 날짜</label>
+    <input id="undated-date" type="date" required>
+    <div class="dialog-actions">
+      <button type="button" id="undated-cancel">취소</button>
+      <button type="button" id="undated-apply">이 날짜로 저장</button>
+    </div>
+  </dialog>
   <dialog id="viewer" aria-label="사진 크게 보기">
     <div class="viewer-bar">
-      <span id="viewer-position" role="status" aria-atomic="true"></span>
+      <button id="favorite-photo" type="button" aria-pressed="false" aria-label="즐겨찾기"><span id="favorite-mark" aria-hidden="true">☆</span> 즐겨찾기</button>
       <button id="delete-photo" type="button">삭제</button>
       <button id="close-viewer" type="button" autofocus>닫기</button>
     </div>
@@ -83,6 +108,14 @@
       <button id="viewer-prev" class="viewer-step" type="button" aria-label="이전 사진"><span class="chevron previous" aria-hidden="true"></span></button>
       <button id="viewer-next" class="viewer-step" type="button" aria-label="다음 사진"><span class="chevron" aria-hidden="true"></span></button>
     </div>
+    <div class="viewer-caption">
+      <form id="memo-form">
+        <input type="text" id="photo-memo" maxlength="200" aria-label="사진 한 줄 메모" placeholder="한 줄 남기기" autocomplete="off">
+        <button type="submit" id="save-memo" hidden>저장</button>
+      </form>
+      <span id="viewer-position" role="status" aria-atomic="true"></span>
+    </div>
+    <p id="edit-status" role="status"></p>
   </dialog>
 </body>
 </html>

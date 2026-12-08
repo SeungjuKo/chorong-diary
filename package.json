@@ -1,0 +1,7 @@
+{
+  "name": "chorong-diary",
+  "private": true,
+  "dependencies": {
+    "@vercel/blob": "2.9.0"
+  }
+}

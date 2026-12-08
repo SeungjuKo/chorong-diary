@@ -75,9 +75,47 @@
     setToken("");
   }
 
+  const metadataUrl = location.protocol === "file:"
+    ? "https://chorong-diary.vercel.app/api/photo-metadata"
+    : "/api/photo-metadata";
+
+  async function metadata(action, payload = {}) {
+    const response = await fetch(metadataUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-chorong-token": getToken() },
+      body: JSON.stringify({ action, ...payload }),
+      cache: "no-store",
+    });
+    if (response.ok) return response.json();
+    const data = await response.json().catch(() => ({}));
+    const error = new Error(data.error || "메모와 즐겨찾기에 연결하지 못했습니다.");
+    if (response.status === 401) {
+      setToken("");
+      error.unauthorized = true;
+    }
+    throw error;
+  }
+
   async function listRange(firstDay, lastDay) {
-    const data = await callApi("list", { from: firstDay, to: lastDay });
-    return Array.isArray(data.photos) ? data.photos : [];
+    const query = { from: firstDay, to: lastDay };
+    try {
+      const data = await metadata("list", query);
+      return data.photos;
+    } catch (error) {
+      if (error.unauthorized) throw error;
+      const data = await callApi("list", query);
+      return data.photos.map(photo => ({ ...photo, metadataUnavailable: true }));
+    }
+  }
+
+  async function listFavorites() {
+    const data = await metadata("favorites");
+    return data.photos;
+  }
+
+  async function updatePhoto(id, patch, date) {
+    const [[field, value]] = Object.entries(patch);
+    await metadata("update", { date, id, field, value });
   }
 
   async function add(date, files) {
@@ -121,8 +159,11 @@
     await callApi("confirm-upload", { date, items: uploaded });
   }
 
-  async function remove(id) {
+  async function remove(id, date) {
     await callApi("delete-photo", { id });
+    // The photo server has already confirmed deletion. Orphaned labels are
+    // filtered out by the metadata API if cleanup is temporarily unavailable.
+    await metadata("clear-deleted", { date, id }).catch(() => {});
   }
 
   window.photoStore = Object.freeze({
@@ -131,6 +172,8 @@
     unlock,
     lock,
     listRange,
+    listFavorites,
+    updatePhoto,
     add,
     remove,
   });
