@@ -16,6 +16,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
   <script defer src="storage.js"></script>
+  <script defer src="capture-date.js"></script>
+  <script defer src="viewer.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -71,10 +73,16 @@
   </main>
   <dialog id="viewer" aria-label="사진 크게 보기">
     <div class="viewer-bar">
+      <span id="viewer-position" role="status" aria-atomic="true"></span>
       <button id="delete-photo" type="button">삭제</button>
-      <button id="close-viewer" aria-label="닫기" type="button">닫기</button>
+      <button id="close-viewer" type="button" autofocus>닫기</button>
     </div>
-    <img id="viewer-image" alt="">
+    <div class="viewer-stage">
+      <img id="viewer-image" alt="" draggable="false" hidden>
+      <p id="viewer-message" role="status"></p>
+      <button id="viewer-prev" class="viewer-step" type="button" aria-label="이전 사진"><span class="chevron previous" aria-hidden="true"></span></button>
+      <button id="viewer-next" class="viewer-step" type="button" aria-label="다음 사진"><span class="chevron" aria-hidden="true"></span></button>
+    </div>
   </dialog>
 </body>
 </html>

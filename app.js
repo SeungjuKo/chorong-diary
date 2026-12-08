@@ -15,7 +15,6 @@
   let ready = false;
   let saving = false;
   let gateMode = 'unlock';
-  let currentViewerRecord = null;
 
   function showGate(mode, message = '') {
     gateMode = mode;
@@ -180,28 +179,59 @@
     saving = true;
     byId('upload').disabled = true;
     byId('status').textContent = '클라우드에 사진을 올리는 중입니다.';
+    const groups = new Map();
+    const saved = [];
+    let skipped = 0;
+    let failure = '';
+    let expired = false;
     try {
-      const supported = [];
       for (const file of files) {
-        if (await readableImage(file)) supported.push(file);
+        if (!await readableImage(file)) {
+          skipped++;
+          continue;
+        }
+        const captureDate = await window.readCaptureDate(file);
+        const date = captureDate || key;
+        if (!groups.has(date)) groups.set(date, { date, files: [], undated: 0 });
+        const group = groups.get(date);
+        group.files.push(file);
+        if (!captureDate) group.undated++;
       }
-      if (supported.length) await window.photoStore.add(key, supported);
-      const skipped = files.length - supported.length;
-      const message = [
-        supported.length ? key + '에 사진 ' + supported.length + '장을 저장했습니다.' : '',
-        skipped ? '읽을 수 없는 파일 ' + skipped + '개를 건너뛰었습니다.' : ''
-      ].filter(Boolean).join(' ');
-      if (supported.length) await loadMonth(message);
-      else byId('status').textContent = message;
+      for (const group of groups.values()) {
+        if (byId('top').hidden) return;
+        await window.photoStore.add(group.date, group.files);
+        saved.push(group);
+      }
     } catch (error) {
-      if (error?.unauthorized) {
-        showGate('unlock', '로그인이 만료되었습니다. 비밀번호를 다시 입력해 주세요.');
-        return;
-      }
-      byId('status').textContent = error?.message || '사진을 저장할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+      expired = Boolean(error?.unauthorized);
+      failure = expired ? '로그인이 만료되었습니다. 비밀번호를 다시 입력해 주세요.'
+        : error?.message || '사진을 저장할 수 없습니다.';
     } finally {
       saving = false;
       byId('upload').disabled = !ready;
+    }
+    if (byId('top').hidden) return;
+    const report = [];
+    if (saved.length) {
+      report.push('저장 완료 · ' + saved.map(group => group.date + ' (' + group.files.length + '장)').join(', '));
+      const undated = saved.reduce((sum, group) => sum + group.undated, 0);
+      if (undated) report.push('촬영일 정보가 없는 ' + undated + '장은 선택한 날짜에 저장했습니다.');
+    }
+    if (skipped) report.push('읽을 수 없는 파일 ' + skipped + '개를 건너뛰었습니다.');
+    if (failure) report.push(failure);
+    const message = report.join(' ');
+    if (expired) {
+      showGate('unlock', message);
+      return;
+    }
+    if (saved.length) {
+      if (dateKey(selected) === key) {
+        const [year, month, day] = saved[0].date.split('-').map(Number);
+        selected = new Date(year, month - 1, day);
+      }
+      await loadMonth(message);
+    } else {
+      byId('status').textContent = message;
     }
   }
 
@@ -250,7 +280,9 @@
     const [year, month, day] = button.dataset.date.split('-').map(Number);
     selectDate(new Date(year, month - 1, day));
     byId('calendar-grid').querySelector('.is-selected')?.focus({ preventScroll: true });
-    if (window.matchMedia('(max-width: 700px)').matches) byId('album').scrollIntoView({ block: 'start' });
+    if (byId('upload').getBoundingClientRect().bottom > window.innerHeight) {
+      byId('album').scrollIntoView({ block: 'start' });
+    }
   });
 
   let uploadDate;
@@ -268,27 +300,21 @@
   byId('gallery').addEventListener('click', event => {
     const button = event.target.closest('button[data-index]');
     if (!button) return;
-    const record = photosByDate.get(dateKey(selected))?.[Number(button.dataset.index)];
-    if (!record) return;
-    currentViewerRecord = record;
-    byId('viewer-image').src = record.url;
-    byId('viewer-image').alt = record.name;
-    byId('delete-photo').disabled = false;
-    viewer.showModal();
+    const records = photosByDate.get(dateKey(selected)) || [];
+    window.photoViewer.open(records, Number(button.dataset.index));
   });
 
   byId('delete-photo').onclick = async () => {
-    if (!currentViewerRecord) return;
-    if (!window.confirm('이 사진을 삭제할까요?')) return;
-    const targetId = currentViewerRecord.id;
-    const deleteBtn = byId('delete-photo');
-    deleteBtn.disabled = true;
+    const record = window.photoViewer.current();
+    if (!record || !window.confirm('이 사진을 삭제할까요?')) return;
+    const targetId = record.id;
+    window.photoViewer.setBusy(true);
     try {
       await window.photoStore.remove(targetId);
       viewer.close();
       await loadMonth('사진을 삭제했습니다.');
     } catch (error) {
-      deleteBtn.disabled = false;
+      window.photoViewer.setBusy(false);
       if (error?.unauthorized) {
         viewer.close();
         showGate('unlock', '로그인이 만료되었습니다. 비밀번호를 다시 입력해 주세요.');
@@ -296,13 +322,6 @@
       }
       byId('status').textContent = error?.message || '사진을 삭제하지 못했습니다.';
     }
-  };
-
-  byId('close-viewer').onclick = () => viewer.close();
-  viewer.onclick = event => { if (event.target === viewer) viewer.close(); };
-  viewer.onclose = () => {
-    currentViewerRecord = null;
-    byId('viewer-image').removeAttribute('src');
   };
 
   async function init() {
