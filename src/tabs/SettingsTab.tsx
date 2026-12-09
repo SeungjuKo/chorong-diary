@@ -10,7 +10,7 @@ import { perchRef } from '../state/bus';
 import { useDiary } from '../state/diary';
 
 export function SettingsTab() {
-  const { lock, settings, saveSettings, days, saveDay, showToast, refresh } = useDiary();
+  const { lock, settings, saveSettings, days, updateDay, showToast, refresh } = useDiary();
   const [wing, setWing] = useState(settings.wingCycleDays);
   const [weigh, setWeigh] = useState(settings.weighCycleDays);
   const [lockOnOpen, setLockOnOpen] = useState(true);
@@ -75,8 +75,8 @@ export function SettingsTab() {
       setStep('기록 합치는 중');
       let merged = 0;
       for (const d of data.days) {
-        const next = mergeDay(days[d.date], d);
-        if (next && (await saveDay(next))) merged++;
+        if (!mergeDay(days[d.date], d)) continue; // 바뀌는 게 없으면 건너뜀
+        if (await updateDay(d.date, cur => mergeDay(cur, d) ?? cur, { quiet: true })) merged++;
       }
       if (data.photos.length && window.confirm(`백업에 사진 ${data.photos.length}장이 있어요. 클라우드에 다시 올릴까요?\n(이미 올라가 있는 사진은 중복될 수 있어요)`)) {
         await importPhotos(data.photos, setStep);

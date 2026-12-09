@@ -14,7 +14,7 @@ type Filter = 'all' | 'wing' | 'bath' | 'favorite';
 const TAPES = ['#FFC9DB', '#C8EED6', '#FFE9A8', '#D9D2FF', '#BFE3FF'];
 
 export function GalleryTab() {
-  const { photosByMonth, loadMonth, days } = useDiary();
+  const { photosByMonth, loadMonth, days, refreshPhotos } = useDiary();
   const now = new Date();
   const [loadedMonths, setLoadedMonths] = useState(0);
   const [emptyStreak, setEmptyStreak] = useState(0);
@@ -129,6 +129,7 @@ export function GalleryTab() {
                 src={p.url}
                 alt={p.memo || '초롱이 사진'}
                 loading="lazy"
+                onError={() => refreshPhotos(p.date)}
                 className={`w-full rounded-[3px] object-cover object-top ${i % 3 === 1 ? 'aspect-[3/4]' : 'aspect-square'}`}
               />
               <div className="mt-1.5 flex items-center justify-between gap-1">
