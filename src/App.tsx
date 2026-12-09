@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Header } from './components/Header';
 import { LockScreen } from './components/LockScreen';
 import { Mascot } from './components/Mascot';
@@ -13,12 +13,19 @@ import { GalleryTab } from './tabs/GalleryTab';
 import { HealthTab } from './tabs/HealthTab';
 import { SettingsTab } from './tabs/SettingsTab';
 import { ChorongIdleSvg } from './components/ChorongSvg';
+import { useMascot3D } from './state/mascotMode';
+
+// three.js 는 무거우니 3D 초롱이를 쓸 때만 따로 불러온다
+const Parrot3D = lazy(() => import('./components/Parrot3D'));
 
 export default function App() {
   const { gate, toast } = useDiary();
   const [tab, setTab] = useState<TabKey>('calendar');
   const [selected, setSelected] = useState<string | null>(todayKey());
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [mascot3d] = useMascot3D();
+  const [failed3d, setFailed3d] = useState(false);
+  const use3d = mascot3d === true && !failed3d;
 
   const changeTab = (t: TabKey) => {
     if (t === tab) {
@@ -66,9 +73,14 @@ export default function App() {
                     {tab === 'settings' && <SettingsTab />}
                   </motion.div>
                 </AnimatePresence>
-                <Mascot perchId={perch} />
+                {mascot3d === false || failed3d ? <Mascot perchId={perch} /> : null}
               </main>
             </div>
+            {use3d && (
+              <Suspense fallback={null}>
+                <Parrot3D perchId={perch} onFail={() => setFailed3d(true)} />
+              </Suspense>
+            )}
             <TabBar tab={tab} onChange={changeTab} />
           </>
         )}

@@ -4,12 +4,14 @@ import { ChorongIdleSvg } from '../components/ChorongSvg';
 import { BirdIcon, DownloadIcon, HeartLockIcon, KeyIcon, UploadIcon } from '../components/icons';
 import { PageTitle, SectionTitle } from '../components/ui';
 import { MASCOT_EVENT } from '../components/useMascotSprites';
+import { useMascot3D } from '../state/mascotMode';
 import { exportBackup, importPhotos, mergeDay, readBackup } from '../lib/backup';
 import { db, kvGet, kvSet } from '../lib/db';
 import { perchRef } from '../state/bus';
 import { useDiary } from '../state/diary';
 
 export function SettingsTab() {
+  const [mascot3d, setMascot3d] = useMascot3D();
   const { lock, settings, saveSettings, days, updateDay, showToast, refresh } = useDiary();
   const [wing, setWing] = useState(settings.wingCycleDays);
   const [weigh, setWeigh] = useState(settings.weighCycleDays);
@@ -189,8 +191,27 @@ export function SettingsTab() {
             <BirdIcon size={24} /> 초롱이 마스코트 바꾸기
           </span>
         </SectionTitle>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={mascot3d !== false}
+          onClick={() => setMascot3d(mascot3d === false)}
+          className="mb-3 flex w-full items-center justify-between rounded-[18px] bg-blush px-4 py-3"
+        >
+          <span className="text-left">
+            <span className="block font-round text-[14px] text-ink">3D 초롱이</span>
+            <span className="block text-[12px] text-mute">끄면 그림 초롱이(PNG)로 바뀌어요</span>
+          </span>
+          <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${mascot3d !== false ? 'bg-pink' : 'bg-line'}`}>
+            <motion.span
+              className="absolute top-1 h-5 w-5 rounded-full bg-white shadow"
+              animate={{ left: mascot3d !== false ? 24 : 4 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+            />
+          </span>
+        </button>
         <p className="mb-3 px-1 text-[13px] leading-relaxed text-mute">
-          배경을 지운 투명 PNG를 올리면 화면 속 초롱이가 바뀌어요. (이 기기에만 저장돼요)
+          그림 초롱이는 배경을 지운 투명 PNG로 바꿀 수 있어요. (이 기기에만 저장돼요)
         </p>
         <div className="grid grid-cols-2 gap-2.5">
           {(
@@ -228,7 +249,11 @@ export function SettingsTab() {
             </div>
           ))}
         </div>
-        <p className="mt-3 px-1 text-[12px] text-mute">초롱이를 한 번 누르면 쓰다듬기, 두 번 누르면 한 바퀴 날아요.</p>
+        <p className="mt-3 px-1 text-[12px] leading-relaxed text-mute">
+          {mascot3d !== false
+            ? '머리나 등을 살살 문지르면 좋아하고, 배·발·부리를 건드리거나 콕콕 여러 번 누르면 화내요. 빈 곳을 두 번 누르면 날아와요.'
+            : '초롱이를 한 번 누르면 쓰다듬기, 두 번 누르면 한 바퀴 날아요.'}
+        </p>
       </section>
     </div>
   );

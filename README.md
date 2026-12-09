@@ -40,6 +40,8 @@ api/diary.js            Vercel 함수(케어·일기·메모·설정)
 public/                 아이콘, manifest.json, 초롱이 PNG
 src/lib/                api·이미지 압축·Dexie·날짜·케어 계산·백업
 src/state/              전역 상태(DiaryProvider), 마스코트 이벤트·횃대 레지스트리
-src/components/         아이콘, 마스코트, 잠금 화면, 뷰어, 공통 UI
+src/components/         아이콘, 마스코트(2D·3D), 잠금 화면, 뷰어, 공통 UI
+src/three/              3D 초롱이 상태 머신·모델 제어·GLB 디버깅 도구
+scripts/make_parrot.mjs 3D 모델(public/parrot.glb) 생성
 src/tabs/               달력·데일리 노트·사진첩·건강수첩·잠금백업
 ```

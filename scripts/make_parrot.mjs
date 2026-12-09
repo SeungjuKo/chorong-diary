@@ -11,7 +11,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { KHRMaterialsClearcoat, KHRMaterialsSheen } from '@gltf-transform/extensions';
 
 const OUT = 'public/parrot.glb';
-const TEX_SCALE = Number(process.env.TEX_SCALE ?? 1); // 2 로 주면 텍스처 2배(최대 4K)
+const TEX_SCALE = Number(process.env.TEX_SCALE ?? 0.75); // 앱용 기본값. 2.67 로 주면 몸통 4K
 
 /* ---------------- 공통 도구 ---------------- */
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -192,7 +192,7 @@ const head = new MeshBuilder('Head').add(orient(sphere(60, 44, d => d.multiply(V
 const X = () => V(1, 0, 0);
 const beakUpper = new MeshBuilder('Beak_Upper').add(orient(sweep({
   P0: V(0, 0.805, 0.17), P1: V(0, 0.818, 0.275), P2: V(0, 0.69, 0.262), hint: X,
-  rw: t => 0.046 * (1 - 0.8 * t) * endEnv(t, 6), rh: t => 0.044 * (1 - 0.75 * t) * endEnv(t, 6), seg: 40, ring: 24,
+  rw: t => 0.05 * (1 - 0.82 * t) * endEnv(t, 6), rh: t => 0.047 * (1 - 0.78 * t) * endEnv(t, 6), seg: 40, ring: 24,
 })), () => [['head', 1]], 'beakU').normals();
 const beakLower = new MeshBuilder('Beak_Lower').add(orient(sweep({
   P0: V(0, 0.745, 0.165), P1: V(0, 0.722, 0.232), P2: V(0, 0.736, 0.25), hint: X,
@@ -217,8 +217,8 @@ for (const [side, s] of [['L', 1], ['R', -1]]) {
   const ring = { pos: [], uv: [], idx: [] }, RS = 40, TS = 12;
   for (let i = 0; i <= RS; i++) for (let k = 0; k <= TS; k++) {
     const a = (i / RS) * Math.PI * 2, b = (k / TS) * Math.PI * 2;
-    const R = 0.037 + 0.013 * Math.cos(b);
-    const p = toWorld(V(Math.cos(a) * R / 0.032, Math.sin(a) * R / 0.032, (0.006 + 0.007 * Math.sin(b)) / 0.032), 0.032);
+    const R = 0.035 + 0.012 * Math.cos(b);
+    const p = toWorld(V(Math.cos(a) * R / 0.032, Math.sin(a) * R / 0.032 * 0.92, (0.015 + 0.004 * Math.sin(b)) / 0.032), 0.032);
     ring.pos.push(p.x, p.y, p.z); ring.uv.push(i / RS, k / TS);
   }
   for (let i = 0; i < RS; i++) for (let k = 0; k < TS; k++) { const a = i * (TS + 1) + k, b = a + TS + 1; ring.idx.push(a, b, a + 1, b, b + 1, a + 1); }
@@ -273,11 +273,11 @@ for (const [side, s] of [['L', 1], ['R', -1]]) {
 
 // 꼬리: 가운데 긴 깃 2장 + 양옆 짧은 깃 4장
 const tail = new MeshBuilder('Tail');
-for (const [x, endY, endZ] of [[0.01, -0.4, -0.41], [-0.01, -0.4, -0.41], [0.026, -0.31, -0.37], [-0.026, -0.31, -0.37], [0.04, -0.22, -0.33], [-0.04, -0.22, -0.33]]) {
+for (const [x, endY, endZ] of [[0.008, -0.52, -0.47], [-0.008, -0.52, -0.47], [0.02, -0.42, -0.43], [-0.02, -0.42, -0.43], [0.032, -0.31, -0.38], [-0.032, -0.31, -0.38]]) {
   const P0 = V(x * 0.5, 0.18, -0.15), P2 = V(x * 1.3, endY, endZ), P1 = P0.clone().lerp(P2, 0.5).add(V(0, 0, -0.04));
   tail.add(orient(sweep({
     P0, P1, P2, hint: X, seg: 30, ring: 12,
-    rw: t => 0.024 * (0.8 + 0.2 * Math.sin(Math.PI * t)) * endEnv(t, 10), rh: t => 0.006 * endEnv(t, 10),
+    rw: t => 0.023 * Math.sqrt(smooth(0, 0.06, t)) * Math.pow(1 - t, 0.45), rh: t => 0.0055 * Math.sqrt(smooth(0, 0.06, t)) * Math.pow(1 - t, 0.3),
   })), (p, t) => along(t, [['tail', 0.1], ['tailTip', 0.9]]), 'tail');
 }
 tail.normals();
@@ -341,7 +341,7 @@ function makeTexture(name, w, h, fn, normalStrength = 2.2) {
     const l = Math.hypot(dx, dy, 1), o = (y * w + x) * 3;
     nrm[o] = (-dx / l * 0.5 + 0.5) * 255; nrm[o + 1] = (dy / l * 0.5 + 0.5) * 255; nrm[o + 2] = (1 / l * 0.5 + 0.5) * 255;
   }
-  return { color: toJpeg(`${name}_color`, w, h, col, 86), normal: toJpeg(`${name}_normal`, w, h, nrm, 92) };
+  return { color: toJpeg(`${name}_color`, w, h, col, 82), normal: toJpeg(`${name}_normal`, w, h, nrm, 78) };
 }
 // PNG 로 쓰고 macOS sips 로 JPEG 변환 (용량 절약)
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'parrot-'));
@@ -360,9 +360,9 @@ function toJpeg(name, w, h, rgb, q) {
 }
 
 const C = {
-  chest: hex('#6f6761'), chestEdge: hex('#c9c1b9'), neck: hex('#544c48'),
-  back: hex('#25582f'), backEdge: hex('#356b3b'), belly: hex('#3f6233'),
-  crown: hex('#3b3431'), cheek: hex('#365f25'), cheekLight: hex('#4b7a2e'), throat: hex('#655d58'),
+  chest: hex('#6b625c'), chestEdge: hex('#d3cbc2'), neck: hex('#524944'),
+  back: hex('#24592f'), backEdge: hex('#346c3c'), belly: hex('#2f6544'),
+  crown: hex('#3d3430'), cheek: hex('#3d6326'), cheekLight: hex('#53792f'), throat: hex('#625953'),
   wingHi: hex('#2f733a'), wing: hex('#256834'), flight: hex('#215c42'), tip: hex('#1d4e5e'),
   tail: hex('#5a4b43'), tailDark: hex('#3b312c'),
   beak: hex('#2b292b'), beakHi: hex('#4c4749'), feet: hex('#544c4e'), feetHi: hex('#6e6567'),
@@ -388,7 +388,7 @@ const bodyTex = makeTexture('body', 2048, 1024, (u, v) => {
   base = mix(base, C.belly, front * low);
   base = mix(base, C.neck, top * front);
   base = mix(base, C.crown, smooth(0.45, 0.85, r.y) * (1 - front)); // 뒷목은 머리색과 이어지게
-  const x = u * 72, y = v * 46, f = feather(x, y, 72, 1);
+  const x = u * 84, y = v * 58, f = feather(x, y, 84, 1);
   const edgeCol = mix(C.backEdge, C.chestEdge, chestAmt);
   return featherShade(f, x, y, 0.15 + 0.7 * chestAmt * (1 - top * 0.4), edgeCol, base);
 });
@@ -492,6 +492,16 @@ JOINTS.forEach(([, , p], i) => ibm.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -p[0
 const skin = doc.createSkin('Armature').setSkeleton(jointNodes[0]).setInverseBindMatrices(acc(ibm, 'MAT4'));
 jointNodes.forEach(n => skin.addJoint(n));
 
+// 가중치를 0~255 로 양자화(합이 정확히 255가 되도록 가장 큰 값에서 보정)
+function quantWeights(w) {
+  const out = new Uint8Array(w.length);
+  for (let i = 0; i < w.length; i += 4) {
+    let sum = 0, max = i;
+    for (let k = 0; k < 4; k++) { out[i + k] = Math.round(w[i + k] * 255); sum += out[i + k]; if (w[i + k] > w[max]) max = i + k; }
+    out[max] += 255 - sum;
+  }
+  return out;
+}
 const meshNodes = {};
 function emit(b, mat, morphs = {}) {
   const prim = doc.createPrimitive()
@@ -499,8 +509,8 @@ function emit(b, mat, morphs = {}) {
     .setAttribute('NORMAL', acc(b.nrm, 'VEC3'))
     .setAttribute('TEXCOORD_0', acc(new Float32Array(b.uv), 'VEC2'))
     .setAttribute('JOINTS_0', acc(new Uint16Array(b.ji), 'VEC4'))
-    .setAttribute('WEIGHTS_0', acc(new Float32Array(b.jw), 'VEC4'))
-    .setIndices(acc(new Uint32Array(b.idx), 'SCALAR'))
+    .setAttribute('WEIGHTS_0', acc(quantWeights(b.jw), 'VEC4').setNormalized(true))
+    .setIndices(acc(b.pos.length / 3 < 65536 ? new Uint16Array(b.idx) : new Uint32Array(b.idx), 'SCALAR'))
     .setMaterial(mat);
   const names = Object.keys(morphs);
   for (const name of names) prim.addTarget(doc.createPrimitiveTarget(name).setAttribute('POSITION', acc(morphs[name], 'VEC3')));

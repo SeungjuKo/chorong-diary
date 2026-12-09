@@ -148,3 +148,21 @@ interface Settings { wingCycleDays: number; weighCycleDays: number } // 기본 4
   연두 깃털·핑크 하트 파티클 트레일, 착지 시 스쿼시&스트레치
 - Tap: 폴짝 + 하트 퐁퐁 + 2.5초 말풍선(랜덤 대사와 케어 상태 연동 대사 혼합)
 - 파티클·비행 중 본체는 `pointer-events: none`, 레이어 전체도 `pointer-events: none`(앉아 있을 때 본체만 터치 가능)
+
+## 7. 3D 초롱이 (기본값, 설정에서 끄면 6번의 그림 초롱이)
+- 모델: `public/parrot.glb` — `node scripts/make_parrot.mjs`로 코드 생성(사진 기준 그린칙 코뉴어).
+  부위 분리 메쉬, 뼈 19개, 블렌드셰이프 `fluff`·`crestUp`·`beakOpen`·`eyeClose_L/R`, 클립 `Idle`·`Flap`·`HeadBob`·`BeakOpen`·`Blink`
+- 렌더링: three.js 투명 오버레이 캔버스(앱 프레임 위, z-30). 환경광(RoomEnvironment) + 키 라이트 + 림 라이트.
+  three.js는 3D를 켤 때만 따로 불러온다(별도 청크). WebGL·모델 로드 실패 시 그림 초롱이로 자동 전환
+- 포인터: 캔버스는 터치를 받지 않고, 창 캡처 단계에서 레이캐스트로 초롱이를 맞혔을 때만 이벤트를 가로챈다(아래 UI는 그대로 동작)
+- 상태 머신 `IDLE`·`FLYING`·`PERCHED`·`HAPPY_PETTING`·`ANGRY_BITING`·`HEAD_BOBBING`
+  - 쓰다듬기: 머리·등·날개·꼬리를 살살 문지르기 → 눈 스르르 감기, 손길 쪽으로 고개 기울이기, 몸 부풀리기, 하트
+  - 화내기: 배·발·부리 건드리기, 1.6초 안에 4번 이상 탭, 너무 거칠게 문지르기 → 카메라 쪽으로 몸 돌려 부리 벌리고 두 번 쪼는 시늉, 머리깃 바르르, 1.35초 뒤 `IDLE`
+  - 고개 까딱: 3~5회. 대기 중 무작위, 쓰다듬기 후, 저장 완료(`mascotBus` fly) 후
+  - 비행: 빈 곳 더블 탭(그 지점 경유), 대기 40~80초마다(동작 줄이기 설정 시 안 함), 탭 이동 시 새 횃대로.
+    3D 캐트멀-롬 곡선, 진행 방향으로 몸 회전·곡률에 따른 뱅킹, 오를 땐 빠른 날갯짓·내려갈 땐 활공, 착지 시 몸 세우고 스쿼시 → `PERCHED`(깃털 털기)
+  - 횃대: 탭별 카드 오른쪽 위. 카드가 스크롤로 화면 밖에 나가면 화면 아래(탭바 위)로 옮겨 앉고, 다시 보이면 돌아간다
+- 폴백: 뼈는 별칭으로 찾고, 클립이 없으면 뼈 회전으로, 블렌드셰이프가 없으면 아래턱 뼈·크기 변화로 대신한다(`src/three/parrotRig.ts`)
+- 디버깅: 개발 모드나 `?debug3d`에서 뼈·클립·블렌드셰이프 목록을 콘솔에 출력(`src/three/inspectGlb.ts`), `window.__parrot3d`로 상태 전환 시험.
+  모델만 보려면 개발 서버에서 `/tools/parrot-viewer.html`
+
