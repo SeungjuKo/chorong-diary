@@ -87,7 +87,7 @@ interface Settings { wingCycleDays: number; weighCycleDays: number } // 기본 4
   포인트 `#FF6B9E`(젤리 버튼 `border-bottom 3px #E34B81`, 누르면 `translateY(2px)`) · 블러시 `#FFEBF2` ·
   건강/병원 전용 민트 `#E4F7ED / #469D6E` · 본문 `#432C35` · 보조 `#9E7B88`
 - **금지**: 순수 검정, 검은 직선 구분선(점선 `dash-divider`로 대체), slate/gray, 형광 그라데이션, 과한 유리 효과, 텍스트 이모지
-- **폰트**: 제목·달력 숫자·버튼 `Cafe24Ssurround` / 본문 `Pretendard` / 손글씨 `Gaegu`(대체 `Gowun Dodum`)
+- **폰트**: 제목·달력 숫자·버튼 `Cafe24Ssurround` / 본문 `Pretendard` / 손글씨 `Gamja Flower`(대체 `Gowun Dodum`) — 둘 다 한글 11,172자 전체 지원. 2,350자만 있는 폰트(예: Gaegu)는 오타 글자(됬·닼 등)가 다른 폰트로 보여 쓰지 않는다
 - **아이콘**: `src/components/icons.tsx` — 둥글고 도톰한 선(2px, round cap)의 파스텔 SVG 스티커, 기분 스탬프 5종
 - **모바일**: `max-w-[430px]` 프레임, Safe Area 패딩, 모든 입력창 16px(아이폰 확대 방지), 데스크톱은 핑크 배경 위 폰 프레임
 

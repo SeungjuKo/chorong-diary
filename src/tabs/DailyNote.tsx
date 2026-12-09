@@ -189,6 +189,7 @@ function DiaryNote({ record, onSave }: { record: DayRecord; onSave: (d: DayRecor
           onChange={e => setText(e.target.value.slice(0, 3000))}
           rows={5}
           placeholder="오늘 초롱이는 어땠나요? 손글씨처럼 끄적끄적..."
+          spellCheck={false}
           className="lined block w-full resize-none bg-transparent font-hand text-[20px] text-ink outline-none placeholder:text-[#C9A9B5]"
           style={{ fontFamily: 'var(--font-hand)', fontSize: 20 }}
         />
