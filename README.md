@@ -28,6 +28,12 @@ npm run build      # 타입 검사 + 운영 빌드(dist/)
 2. **앱에서 교체(이 기기만)**: `잠금·백업` 탭 → `초롱이 마스코트 바꾸기`에서 PNG를 고릅니다.
 3. 두 파일이 모두 없으면 그린칙 코뉴어 SVG 캐릭터가 자동으로 나옵니다.
 
+## 앱 아이콘 · 시작 화면
+- 아이콘(`public/icons/`, `apple-touch-icon.png`, `favicon.ico`)과 아이폰 시작 이미지(`public/splash/`)는
+  `python3 scripts/make_assets.py`로 다시 만들 수 있어요(Pillow 필요, 원본 `assets-src/chorong-cutout.png`).
+- 앱을 열면 `index.html`의 CSS 스플래시가 재생돼요: 하트가 두근 → 초롱이가 포물선으로 날아와 착지 → 하트·깃털 팡 → 제목 톡톡.
+- 아이콘을 바꾼 뒤에는 폰 홈 화면의 아이콘을 지우고 다시 추가해야 새 아이콘이 보여요.
+
 ## 폴더 구조
 ```
 api/diary.js            Vercel 함수(케어·일기·메모·설정)

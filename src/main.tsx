@@ -11,3 +11,9 @@ createRoot(document.getElementById('root')!).render(
     </DiaryProvider>
   </StrictMode>,
 );
+
+// index.html 의 시작 화면 닫기
+(window as unknown as { __hideSplash?: () => void }).__hideSplash?.();
+
+// index.html 의 시작 화면 닫기
+(window as unknown as { __hideSplash?: () => void }).__hideSplash?.();
