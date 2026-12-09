@@ -7,7 +7,7 @@ import { ChevronIcon, CloseIcon, HeartIcon, TrashIcon } from './icons';
 
 /** 전체화면 확대 뷰어: 좌우 스와이프, 캡션 수정, 즐겨찾기, 삭제 */
 export function PhotoViewer({ photos, index, onClose }: { photos: Photo[]; index: number | null; onClose: () => void }) {
-  const { patchPhoto, removePhoto } = useDiary();
+  const { patchPhoto, removePhoto, refreshPhotos } = useDiary();
   const [i, setI] = useState(index ?? 0);
   const [dir, setDir] = useState(0);
   const [memo, setMemo] = useState('');
@@ -53,6 +53,7 @@ export function PhotoViewer({ photos, index, onClose }: { photos: Photo[]; index
                   key={String(photo.id)}
                   src={photo.url}
                   alt={photo.memo || '초롱이 사진'}
+                  onError={() => refreshPhotos(photo.date)}
                   custom={dir}
                   initial={{ x: dir * 300, opacity: 0 }}
                   animate={{ x: 0, opacity: 1 }}

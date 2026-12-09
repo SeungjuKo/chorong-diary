@@ -23,6 +23,7 @@ const photos: Photo[] = [
   { id: 'p3', date: d(0), url: '/apple-touch-icon.png', memo: '', favorite: false },
   { id: 'p4', date: d(-1), url: '/icons/icon-512.png', memo: '목욕 후 뽀송', favorite: false },
   { id: 'p5', date: d(-6), url: '/chorong-idle.png', memo: '', favorite: true },
+  { id: 'p6', date: (() => { const x = new Date(); x.setFullYear(x.getFullYear() - 1); return toKey(x); })(), url: '/icons/icon-512.png', memo: '처음 집에 온 날', favorite: true },
 ];
 
 export const demo = {

@@ -11,7 +11,7 @@ import { DailyNote } from './DailyNote';
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
 export function CalendarTab({ selected, onSelect }: { selected: string | null; onSelect: (d: string | null) => void }) {
-  const { days, photosByMonth, loadMonth } = useDiary();
+  const { days, photosByMonth, loadMonth, refreshPhotos } = useDiary();
   const now = new Date();
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [dir, setDir] = useState(0);
@@ -21,6 +21,13 @@ export function CalendarTab({ selected, onSelect }: { selected: string | null; o
   useEffect(() => {
     loadMonth(cursor.y, cursor.m);
   }, [cursor, loadMonth]);
+
+  // 고른 날짜가 다른 달이면 달력도 그 달로 넘긴다 (촬영일 분류로 이동한 경우 등)
+  useEffect(() => {
+    if (!selected) return;
+    const [y, m] = selected.split('-').map(Number);
+    setCursor(c => (c.y === y && c.m === m - 1 ? c : { y, m: m - 1 }));
+  }, [selected]);
 
   // 날짜를 고르면 다꾸 노트가 보이도록 부드럽게 스크롤
   const prevSelected = useRef(selected);
@@ -132,7 +139,7 @@ export function CalendarTab({ selected, onSelect }: { selected: string | null; o
                   </span>
                   {photos.length > 0 ? (
                     <span className="relative mt-0.5 block w-full flex-1 rounded-[10px] bg-white p-[2px] shadow-[0_2px_5px_rgba(255,125,168,0.25)]">
-                      <img src={photos[0].url} alt="" loading="lazy" className="h-full w-full rounded-[8px] object-cover object-top" />
+                      <img src={photos[0].url} alt="" loading="lazy" onError={() => refreshPhotos(date)} className="h-full w-full rounded-[8px] object-cover object-top" />
                     </span>
                   ) : (
                     <span className="flex-1" />
@@ -159,7 +166,7 @@ export function CalendarTab({ selected, onSelect }: { selected: string | null; o
       <AnimatePresence mode="wait">
         {selected && (
           <motion.div key={selected} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.25 }}>
-            <DailyNote date={selected} />
+            <DailyNote date={selected} onJump={onSelect} />
           </motion.div>
         )}
       </AnimatePresence>

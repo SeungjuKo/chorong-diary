@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, getToken, setUnauthorizedHandler } from '../lib/api';
 import { cacheDays, cachedDays, cachedSettings, kvGet, kvSet } from '../lib/db';
-import { monthRange } from '../lib/date';
-import { summarize, type CareSummary } from '../lib/care';
+import { monthRange, todayKey } from '../lib/date';
+import { readCaptureDate } from '../lib/captureDate';
+import { emptyDay, summarize, type CareSummary } from '../lib/care';
 import type { DayRecord, Photo, Settings } from '../lib/types';
 import { mascotBus } from './bus';
 
@@ -18,9 +19,12 @@ interface DiaryState {
   photosByMonth: Record<string, Photo[]>;
   loadMonth: (y: number, m: number, force?: boolean) => Promise<Photo[]>;
   photosOn: (date: string) => Photo[];
-  saveDay: (day: DayRecord) => Promise<boolean>;
+  /** 날짜 기록 수정. 저장은 순서대로 하나씩 처리하고, 실행 시점의 최신 기록에 updater 를 적용한다 */
+  updateDay: (date: string, updater: (cur: DayRecord) => DayRecord, opts?: { quiet?: boolean }) => Promise<boolean>;
   saveSettings: (s: Settings) => Promise<boolean>;
-  upload: (date: string, files: File[]) => Promise<boolean>;
+  /** 촬영일(EXIF)별로 나눠 올린다. 성공하면 사진이 붙은 날짜 목록을 돌려준다 */
+  upload: (date: string, files: File[]) => Promise<string[] | null>;
+  refreshPhotos: (date: string) => void;
   uploading: string;
   removePhoto: (p: Photo) => Promise<boolean>;
   patchPhoto: (p: Photo, field: 'memo' | 'favorite', value: string | boolean) => Promise<boolean>;
@@ -109,9 +113,11 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     if (gate === 'open') refresh();
   }, [gate, refresh]);
 
+  const loadedAt = useRef<Record<string, number>>({});
   const loadMonth = useCallback((y: number, m: number, force = false) => {
     const { from, to } = monthRange(y, m);
     const key = from.slice(0, 7);
+    loadedAt.current[key] = Date.now();
     const existing = inflight.current[key];
     if (!force && existing) return existing;
     const p = api
@@ -129,36 +135,77 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     return p;
   }, [showToast]);
 
+  // 사진 주소(서명 URL)는 시간이 지나면 만료된다: 앱으로 돌아왔을 때 20분 넘은 달은 새로 받는다
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || gate !== 'open') return;
+      const stale = Object.entries(loadedAt.current).filter(([, t]) => Date.now() - t > 20 * 60 * 1000);
+      for (const [key] of stale) {
+        const [y, m] = key.split('-').map(Number);
+        loadMonth(y, m - 1, true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [gate, loadMonth]);
+
+  // 사진이 안 열리면(만료 등) 그 달을 한 번 새로 받는다. 같은 달은 1분에 한 번만
+  const lastRefresh = useRef<Record<string, number>>({});
+  const refreshPhotos = useCallback((date: string) => {
+    const key = date.slice(0, 7);
+    if (Date.now() - (lastRefresh.current[key] ?? 0) < 60 * 1000) return;
+    lastRefresh.current[key] = Date.now();
+    const [y, m] = key.split('-').map(Number);
+    loadMonth(y, m - 1, true);
+  }, [loadMonth]);
+
   const photosOn = useCallback(
     (date: string) => (photosByMonth[date.slice(0, 7)] ?? []).filter(p => p.date === date),
     [photosByMonth],
   );
 
-  const saveDay = useCallback(async (day: DayRecord) => {
-    const prev = days[day.date];
-    setDays(d => ({ ...d, [day.date]: day }));
-    try {
-      const r = await api.saveDay(day);
-      setDays(d => {
-        const next = { ...d };
-        if (r.day) next[day.date] = r.day;
-        else delete next[day.date];
-        cacheDays(Object.values(next));
-        return next;
-      });
-      mascotBus.emit({ type: 'fly' });
-      return true;
-    } catch (e) {
-      setDays(d => {
-        const next = { ...d };
-        if (prev) next[day.date] = prev;
-        else delete next[day.date];
-        return next;
-      });
-      showToast(e instanceof Error ? e.message : '저장하지 못했어요.');
-      return false;
-    }
-  }, [days, showToast]);
+  const daysRef = useRef(days);
+  daysRef.current = days;
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+
+  const updateDay = useCallback(
+    (date: string, updater: (cur: DayRecord) => DayRecord, opts: { quiet?: boolean } = {}) => {
+      const run = async () => {
+        const prev = daysRef.current[date];
+        const next = updater(prev ?? emptyDay(date));
+        daysRef.current = { ...daysRef.current, [date]: next };
+        setDays(d => ({ ...d, [date]: next }));
+        try {
+          const r = await api.saveDay(next);
+          setDays(d => {
+            const merged = { ...d };
+            if (r.day) merged[date] = r.day;
+            else delete merged[date];
+            daysRef.current = merged;
+            cacheDays(Object.values(merged));
+            return merged;
+          });
+          if (!opts.quiet) mascotBus.emit({ type: 'fly' });
+          return true;
+        } catch (e) {
+          setDays(d => {
+            const merged = { ...d };
+            if (prev) merged[date] = prev;
+            else delete merged[date];
+            daysRef.current = merged;
+            return merged;
+          });
+          showToast(e instanceof Error ? e.message : '저장하지 못했어요.');
+          return false;
+        }
+      };
+      // 케어 스티커와 일기 자동 저장이 동시에 일어나도 서로 덮어쓰지 않도록 줄 세운다
+      const p = saveQueue.current.then(run, run);
+      saveQueue.current = p;
+      return p;
+    },
+    [showToast],
+  );
 
   const saveSettings = useCallback(async (s: Settings) => {
     try {
@@ -180,17 +227,35 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   }, [loadMonth]);
 
   const upload = useCallback(async (date: string, files: File[]) => {
-    if (!files.length) return false;
+    if (!files.length) return null;
     setUploading(`0/${files.length}`);
     try {
-      await api.upload(date, files, (done, total) => setUploading(`${done}/${total}`));
-      await reloadMonthOf(date);
-      showToast(`사진 ${files.length}장을 붙였어요`);
+      const today = todayKey();
+      const groups = new Map<string, File[]>();
+      for (const f of files) {
+        const captured = await readCaptureDate(f);
+        // 촬영일이 없거나 미래(시계 오류)면 고른 날짜에 붙인다
+        const target = captured && captured <= today ? captured : date;
+        groups.set(target, [...(groups.get(target) ?? []), f]);
+      }
+      let done = 0;
+      for (const [d, list] of groups) {
+        await api.upload(d, list, n => setUploading(`${done + n}/${files.length}`));
+        done += list.length;
+      }
+      const dates = [...groups.keys()].sort();
+      await Promise.all(dates.map(d => d.slice(0, 7)).filter((m, i, a) => a.indexOf(m) === i).map(m => reloadMonthOf(m + '-01')));
+      const moved = dates.filter(d => d !== date);
+      showToast(
+        moved.length
+          ? `찍은 날짜에 맞춰 붙였어요 · ${dates.map(d => `${Number(d.slice(5, 7))}/${Number(d.slice(8))} ${groups.get(d)!.length}장`).join(', ')}`
+          : `사진 ${files.length}장을 붙였어요`,
+      );
       mascotBus.emit({ type: 'fly' });
-      return true;
+      return dates;
     } catch (e) {
       showToast(e instanceof Error ? e.message : '사진을 올리지 못했어요.');
-      return false;
+      return null;
     } finally {
       setUploading('');
     }
@@ -232,7 +297,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
 
   const value: DiaryState = {
     gate, setGate, days, settings, summary, syncing, photosByMonth, loadMonth, photosOn,
-    saveDay, saveSettings, upload, uploading, removePhoto, patchPhoto, refresh, lock, toast, showToast,
+    updateDay, saveSettings, upload, uploading, refreshPhotos, removePhoto, patchPhoto, refresh, lock, toast, showToast,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -56,3 +56,10 @@ export async function cachedDays() {
   }
 }
 export const cachedSettings = () => kvGet<Settings>('settings');
+export async function kvDel(key: string) {
+  try {
+    await db.kv.delete(key);
+  } catch {
+    /* 무시 */
+  }
+}

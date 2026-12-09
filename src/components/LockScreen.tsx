@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../lib/api';
 import { kvGet, kvSet } from '../lib/db';
 import { useDiary } from '../state/diary';
@@ -11,7 +11,13 @@ import { HeartIcon } from './icons';
 export function LockScreen() {
   const { gate, setGate } = useDiary();
   const setup = gate === 'setup';
-  const [pin, setPin] = useState('');
+  const [pin, setPinState] = useState('');
+  // 빠르게 연달아 눌러도 숫자가 빠지지 않도록 최신 값을 ref 로도 들고 있는다
+  const pinRef = useRef('');
+  const setPin = (v: string | ((p: string) => string)) => {
+    pinRef.current = typeof v === 'function' ? v(pinRef.current) : v;
+    setPinState(pinRef.current);
+  };
   const [first, setFirst] = useState(''); // 설정 모드 1차 입력
   const [error, setError] = useState('');
   const [shake, setShake] = useState(0);
@@ -60,8 +66,8 @@ export function LockScreen() {
   };
 
   const press = (d: string) => {
-    if (busy || pin.length >= 12) return;
-    const next = pin + d;
+    if (busy || pinRef.current.length >= 12) return;
+    const next = pinRef.current + d;
     setPin(next);
     setError('');
     if (next.length === autoLength && (setup || knownLength === autoLength)) {
