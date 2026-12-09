@@ -1,88 +1,26 @@
 <!doctype html>
 <html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#faf9f5">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="초롱이 일기">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>초롱이의 사진일기</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="favicon.ico" sizes="any">
-  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="storage.js"></script>
-  <script defer src="capture-date.js"></script>
-  <script defer src="viewer.js"></script>
-  <script defer src="app.js"></script>
-</head>
-<body>
-  <section id="gate" class="gate" hidden aria-labelledby="gate-title">
-    <div class="gate-card">
-      <img class="gate-portrait" src="chorong.png" alt="그린칙코뉴어 초롱이" width="120" height="155">
-      <h1 id="gate-title">초롱이의 사진일기</h1>
-      <p id="gate-description" class="gate-desc"></p>
-      <form id="gate-form" class="gate-form" novalidate>
-        <input id="pin-input" type="password" inputmode="numeric" autocomplete="current-password" placeholder="비밀번호 (4자 이상)" minlength="4" maxlength="20" required>
-        <input id="pin-confirm" type="password" inputmode="numeric" autocomplete="new-password" placeholder="비밀번호 한 번 더 입력" minlength="4" maxlength="20" hidden>
-        <button id="gate-submit" type="submit">열기</button>
-      </form>
-      <p id="gate-error" class="gate-error" role="alert"></p>
-    </div>
-  </section>
-
-  <main class="diary" id="top" hidden>
-    <header class="cover">
-      <div class="cover-meta">
-        <h1>초롱이의 사진일기</h1>
-        <button type="button" id="lock-button" class="lock-button">잠그기</button>
-      </div>
-      <h2 id="month-title" aria-live="polite"></h2>
-      <img class="portrait" src="chorong.png" alt="그린칙코뉴어 초롱이" width="558" height="720">
-    </header>
-
-    <section class="calendar" id="journal" aria-labelledby="month-title">
-      <div class="controls" role="group" aria-label="달력 이동">
-        <button type="button" id="prev-month" aria-label="이전 달"><span class="chevron previous" aria-hidden="true"></span></button>
-        <button type="button" id="today">오늘</button>
-        <button type="button" id="next-month" aria-label="다음 달"><span class="chevron" aria-hidden="true"></span></button>
-      </div>
-      <div class="weekdays" aria-hidden="true">
-        <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
-      </div>
-      <div id="calendar-grid"></div>
-    </section>
-
-    <section id="album" aria-labelledby="day-title">
-      <div class="album-heading">
-        <div class="date-summary">
-          <h2 id="day-title"></h2>
-          <p id="photo-count"></p>
-        </div>
-        <input id="file-input" type="file" accept="image/*" multiple hidden>
-        <button id="upload" type="button">사진 올리기</button>
-      </div>
-      <p id="empty-state" hidden>이날의 사진이 아직 없어요.</p>
-      <div id="gallery"></div>
-      <p id="status" role="status"></p>
-    </section>
-  </main>
-  <dialog id="viewer" aria-label="사진 크게 보기">
-    <div class="viewer-bar">
-      <span id="viewer-position" role="status" aria-atomic="true"></span>
-      <button id="delete-photo" type="button">삭제</button>
-      <button id="close-viewer" type="button" autofocus>닫기</button>
-    </div>
-    <div class="viewer-stage">
-      <img id="viewer-image" alt="" draggable="false" hidden>
-      <p id="viewer-message" role="status"></p>
-      <button id="viewer-prev" class="viewer-step" type="button" aria-label="이전 사진"><span class="chevron previous" aria-hidden="true"></span></button>
-      <button id="viewer-next" class="viewer-step" type="button" aria-label="다음 사진"><span class="chevron" aria-hidden="true"></span></button>
-    </div>
-  </dialog>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#FFF6F9" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="초롱이 다이어리" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/chorong-idle.png" as="image" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Dodum&display=swap" />
+    <title>초롱이의 핑크 다이어리</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

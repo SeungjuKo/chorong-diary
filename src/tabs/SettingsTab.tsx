@@ -1,0 +1,235 @@
+import { motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { ChorongIdleSvg } from '../components/ChorongSvg';
+import { BirdIcon, DownloadIcon, HeartLockIcon, KeyIcon, UploadIcon } from '../components/icons';
+import { PageTitle, SectionTitle } from '../components/ui';
+import { MASCOT_EVENT } from '../components/useMascotSprites';
+import { exportBackup, importPhotos, mergeDay, readBackup } from '../lib/backup';
+import { db, kvGet, kvSet } from '../lib/db';
+import { perchRef } from '../state/bus';
+import { useDiary } from '../state/diary';
+
+export function SettingsTab() {
+  const { lock, settings, saveSettings, days, saveDay, showToast, refresh } = useDiary();
+  const [wing, setWing] = useState(settings.wingCycleDays);
+  const [weigh, setWeigh] = useState(settings.weighCycleDays);
+  const [lockOnOpen, setLockOnOpen] = useState(true);
+  const [step, setStep] = useState('');
+  const [hasCustom, setHasCustom] = useState({ idle: false, fly: false });
+  const importRef = useRef<HTMLInputElement>(null);
+  const idleRef = useRef<HTMLInputElement>(null);
+  const flyRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setWing(settings.wingCycleDays);
+    setWeigh(settings.weighCycleDays);
+  }, [settings]);
+
+  useEffect(() => {
+    kvGet<boolean>('lock-on-open').then(v => setLockOnOpen(v ?? true));
+    refreshCustom();
+  }, []);
+
+  const refreshCustom = async () => {
+    try {
+      const [i, f] = await Promise.all([db.assets.get('mascot-idle'), db.assets.get('mascot-fly')]);
+      setHasCustom({ idle: !!i, fly: !!f });
+    } catch {
+      /* 무시 */
+    }
+  };
+
+  const setMascot = async (key: 'mascot-idle' | 'mascot-fly', file?: File) => {
+    try {
+      if (file) {
+        if (!file.type.startsWith('image/')) throw new Error('이미지 파일을 골라 주세요.');
+        if (file.size > 8 * 1024 * 1024) throw new Error('8MB 이하 이미지를 골라 주세요.');
+        await db.assets.put({ key, blob: file });
+      } else {
+        await db.assets.delete(key);
+      }
+      await refreshCustom();
+      window.dispatchEvent(new Event(MASCOT_EVENT));
+      showToast(file ? '초롱이 이미지를 바꿨어요' : '기본 초롱이로 돌아왔어요');
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : '이미지를 저장하지 못했어요.');
+    }
+  };
+
+  const doExport = async () => {
+    if (step) return;
+    try {
+      const r = await exportBackup(Object.values(days), settings, setStep);
+      showToast(`기록 ${r.days}일 · 사진 ${r.photos}장을 내보냈어요`);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : '백업 파일을 만들지 못했어요.');
+    } finally {
+      setStep('');
+    }
+  };
+
+  const doImport = async (file: File) => {
+    if (step) return;
+    try {
+      const data = await readBackup(file);
+      setStep('기록 합치는 중');
+      let merged = 0;
+      for (const d of data.days) {
+        const next = mergeDay(days[d.date], d);
+        if (next && (await saveDay(next))) merged++;
+      }
+      if (data.photos.length && window.confirm(`백업에 사진 ${data.photos.length}장이 있어요. 클라우드에 다시 올릴까요?\n(이미 올라가 있는 사진은 중복될 수 있어요)`)) {
+        await importPhotos(data.photos, setStep);
+      }
+      await refresh();
+      showToast(`기록 ${merged}일을 합쳤어요`);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : '백업을 불러오지 못했어요.');
+    } finally {
+      setStep('');
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <PageTitle title="잠금 · 백업" sub="우리만의 비밀 다이어리" />
+      <section ref={perchRef('settings')} className="card relative !mt-2 p-4">
+        <SectionTitle>
+          <span className="flex items-center gap-1.5">
+            <HeartLockIcon size={24} /> 다이어리 비밀 잠금
+          </span>
+        </SectionTitle>
+        <p className="mb-3 px-1 text-[13px] leading-relaxed text-mute">
+          비밀번호는 클라우드에 안전하게 저장돼요. 다른 폰에서도 같은 비밀번호로 열 수 있어요.
+        </p>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={lockOnOpen}
+          onClick={() => {
+            setLockOnOpen(!lockOnOpen);
+            kvSet('lock-on-open', !lockOnOpen);
+          }}
+          className="mb-3 flex w-full items-center justify-between rounded-[18px] bg-blush px-4 py-3"
+        >
+          <span className="font-round text-[14px] text-ink">앱을 열 때마다 잠그기</span>
+          <span className={`relative h-7 w-12 rounded-full transition-colors ${lockOnOpen ? 'bg-pink' : 'bg-line'}`}>
+            <motion.span
+              className="absolute top-1 h-5 w-5 rounded-full bg-white shadow"
+              animate={{ left: lockOnOpen ? 24 : 4 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+            />
+          </span>
+        </button>
+        <button type="button" onClick={lock} className="jelly w-full py-3 text-[15px]">
+          지금 바로 잠그기
+        </button>
+      </section>
+
+      <section className="card p-4">
+        <SectionTitle>
+          <span className="flex items-center gap-1.5">
+            <KeyIcon size={24} /> 케어 알림 주기
+          </span>
+        </SectionTitle>
+        <div className="grid grid-cols-2 gap-2.5">
+          <label className="block">
+            <span className="mb-1 block px-1 text-[12px] text-mute">윙컷 주기 (일)</span>
+            <input type="number" inputMode="numeric" min={7} max={365} value={wing} onChange={e => setWing(Number(e.target.value))} className="input w-full" />
+          </label>
+          <label className="block">
+            <span className="mb-1 block px-1 text-[12px] text-mute">체중 측정 주기 (일)</span>
+            <input type="number" inputMode="numeric" min={1} max={60} value={weigh} onChange={e => setWeigh(Number(e.target.value))} className="input w-full" />
+          </label>
+        </div>
+        <button
+          type="button"
+          disabled={wing === settings.wingCycleDays && weigh === settings.weighCycleDays}
+          onClick={() => saveSettings({ wingCycleDays: wing, weighCycleDays: weigh })}
+          className="jelly-soft mt-3 w-full py-2.5 text-[14px] disabled:opacity-50"
+        >
+          주기 저장하기
+        </button>
+      </section>
+
+      <section className="card p-4">
+        <SectionTitle>
+          <span className="flex items-center gap-1.5">
+            <DownloadIcon size={24} /> 데이터 백업 · 복원
+          </span>
+        </SectionTitle>
+        <p className="mb-3 px-1 text-[13px] leading-relaxed text-mute">
+          모든 기록과 사진을 파일 하나로 내려받아 둘 수 있어요. 폰을 바꾸기 전에 한 번 챙겨 두면 든든해요.
+        </p>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={doExport} disabled={!!step} className="jelly flex items-center justify-center gap-1.5 py-3 text-[14px]">
+            <DownloadIcon size={20} /> 내보내기
+          </button>
+          <button type="button" onClick={() => importRef.current?.click()} disabled={!!step} className="jelly-soft flex items-center justify-center gap-1.5 py-3 text-[14px]">
+            <UploadIcon size={20} /> 불러오기
+          </button>
+        </div>
+        {step && <p className="mt-3 rounded-full bg-blush px-4 py-2 text-center text-[13px] text-pink-deep">{step}</p>}
+        <input
+          ref={importRef}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={e => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) doImport(f);
+          }}
+        />
+      </section>
+
+      <section className="card p-4">
+        <SectionTitle>
+          <span className="flex items-center gap-1.5">
+            <BirdIcon size={24} /> 초롱이 마스코트 바꾸기
+          </span>
+        </SectionTitle>
+        <p className="mb-3 px-1 text-[13px] leading-relaxed text-mute">
+          배경을 지운 투명 PNG를 올리면 화면 속 초롱이가 바뀌어요. (이 기기에만 저장돼요)
+        </p>
+        <div className="grid grid-cols-2 gap-2.5">
+          {(
+            [
+              ['mascot-idle', '앉은 모습', idleRef, hasCustom.idle],
+              ['mascot-fly', '나는 모습', flyRef, hasCustom.fly],
+            ] as const
+          ).map(([key, label, ref, has]) => (
+            <div key={key} className="flex flex-col items-center gap-2 rounded-[18px] bg-[#FFFBFC] p-3 ring-1 ring-line">
+              <div className="grid h-16 place-items-center">
+                <ChorongIdleSvg size={48} />
+              </div>
+              <span className="font-round text-[13px] text-ink">
+                {label} {has && <span className="text-pink">· 교체됨</span>}
+              </span>
+              <button type="button" onClick={() => ref.current?.click()} className="jelly-soft w-full py-2 text-[13px]">
+                PNG 고르기
+              </button>
+              {has && (
+                <button type="button" onClick={() => setMascot(key)} className="text-[12px] text-mute underline underline-offset-2">
+                  기본으로 되돌리기
+                </button>
+              )}
+              <input
+                ref={ref}
+                type="file"
+                accept="image/png,image/webp,image/*"
+                hidden
+                onChange={e => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) setMascot(key, f);
+                }}
+              />
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 px-1 text-[12px] text-mute">초롱이를 한 번 누르면 쓰다듬기, 두 번 누르면 한 바퀴 날아요.</p>
+      </section>
+    </div>
+  );
+}
