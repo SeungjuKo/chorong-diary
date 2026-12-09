@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>초롱이 3D 모델 확인</title>
+<style>
+  body { margin: 0; background: linear-gradient(#fff5f8, #ffe3ec); font-family: system-ui, sans-serif; color: #5a3a46; overflow: hidden; }
+  canvas { display: block; }
+  #panel { position: fixed; top: 10px; left: 10px; background: #fffc; border-radius: 14px; padding: 10px 12px; font-size: 12px; max-width: 260px; max-height: 92vh; overflow: auto; }
+  button { margin: 2px; padding: 4px 8px; border-radius: 10px; border: 1px solid #f3a6bf; background: #fff; color: #c2456f; cursor: pointer; }
+  label { display: block; margin-top: 4px; }
+  input[type=range] { width: 100%; }
+  pre { white-space: pre-wrap; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="panel"><b>초롱이 3D 확인용</b><div id="clips"></div><div id="morphs"></div><pre id="info"></pre></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+
+// GLB 안의 뼈·애니메이션·블렌드셰이프 목록을 콘솔에 출력하는 디버깅 도구
+function inspect(gltf) {
+  const bones = [], morphs = {};
+  gltf.scene.traverse(o => {
+    if (o.isBone) bones.push(o.name);
+    if (o.morphTargetDictionary) morphs[o.name] = Object.keys(o.morphTargetDictionary);
+  });
+  const report = { bones, clips: gltf.animations.map(a => `${a.name} (${a.duration.toFixed(2)}s)`), morphs };
+  console.group('[parrot.glb]'); console.log('뼈', bones); console.log('애니메이션', report.clips); console.log('블렌드셰이프', morphs); console.groupEnd();
+  return report;
+}
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 50);
+camera.position.set(1.1, 0.75, 1.9);
+const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0, 0.45, 0); controls.update();
+scene.add(new THREE.HemisphereLight(0xfff4f6, 0xd9c8cf, 0.3));
+const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(1.5, 2, 2); scene.add(key);
+const rim = new THREE.DirectionalLight(0xffd6e6, 2.2); rim.position.set(-1.5, 1.2, -2); scene.add(rim);   // 림 라이트
+
+const mixer = new THREE.AnimationMixer(scene); let current;
+new GLTFLoader().load('/parrot.glb', gltf => {
+  scene.add(gltf.scene);
+  const r = inspect(gltf);
+  document.getElementById('info').textContent = `뼈 ${r.bones.length}개\n${r.bones.join(', ')}`;
+  const clipsEl = document.getElementById('clips');
+  clipsEl.innerHTML = '<div>애니메이션</div>';
+  for (const a of gltf.animations) {
+    const b = document.createElement('button'); b.textContent = a.name;
+    b.onclick = () => { current?.stop(); current = mixer.clipAction(a); current.reset().play(); };
+    clipsEl.appendChild(b);
+  }
+  const stop = document.createElement('button'); stop.textContent = '멈춤'; stop.onclick = () => current?.stop(); clipsEl.appendChild(stop);
+  const morphEl = document.getElementById('morphs');
+  gltf.scene.traverse(o => {
+    if (!o.morphTargetDictionary) return;
+    for (const [name, i] of Object.entries(o.morphTargetDictionary)) {
+      const l = document.createElement('label'); l.textContent = `${o.name} · ${name}`;
+      const s = document.createElement('input'); s.type = 'range'; s.min = 0; s.max = 1; s.step = 0.01; s.value = 0;
+      s.oninput = () => { o.morphTargetInfluences[i] = +s.value; };
+      l.appendChild(s); morphEl.appendChild(l);
+    }
+  });
+  window.__parrot = { gltf, mixer, camera, controls };
+});
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => { mixer.update(clock.getDelta()); renderer.render(scene, camera); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>
