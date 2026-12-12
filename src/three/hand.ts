@@ -3,8 +3,8 @@ import * as THREE from 'three';
 /** Rounded fingertip at the group origin, with the other fingers folded into the palm. */
 export function makeHand() {
   const hand = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: 0xffc29e, roughness: 0.7 });
-  const nail = new THREE.MeshStandardMaterial({ color: 0xffe2d8, roughness: 0.4 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xf5aa87, roughness: 0.8 });
+  const nail = new THREE.MeshStandardMaterial({ color: 0xffceca, roughness: 0.4 });
   const cuff = new THREE.MeshStandardMaterial({ color: 0xf28bb2, roughness: 0.85 });
   function pad(x: number, y: number, z: number, width: number, height: number, depth: number,
                tilt = 0, material = skin) {

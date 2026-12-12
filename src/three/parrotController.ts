@@ -178,7 +178,7 @@ export class ParrotController {
     const r = this.container.getBoundingClientRect();
     this.w = Math.max(1, r.width);
     this.h = Math.max(1, r.height);
-    this.tip.set(clamp(this.tip.x, 25, this.w - 40), clamp(this.tip.y || this.h - 166, 24, this.h - 147));
+    this.tip.set(clamp(this.tip.x, 25, this.w - 40), clamp(this.tip.y || this.h - 166, 78, this.h - 147));
     if (this.manual) this.moveBird(this.pos.x, this.pos.y);
     this.renderer.setSize(this.w, this.h, false);
     this.camera.aspect = this.w / this.h;
@@ -189,6 +189,7 @@ export class ParrotController {
   setPerch(id: string) {
     if (id === this.perchId) return;
     this.perchId = id;
+    this.hand.scale.x = 1;
     this.hand.visible = id !== 'settings';
     if (id === 'settings') {
       this.flight = null;
@@ -434,7 +435,7 @@ export class ParrotController {
     if (this.state === 'FLYING' && this.flight) this.updateFlight(dt);
     else if (!this.manual) this.followPerch(dt);
     if (this.cuddle > 0) this.nuzzle(dt);
-    else this.hand.rotation.z = 0.16;
+    else this.hand.rotation.z = this.hand.scale.x * 0.16;
     this.updateState(dt);
 
     // 값 부드럽게 따라가기 (상태마다 반응 속도 다르게)
@@ -572,7 +573,7 @@ export class ParrotController {
   }
 
   private moveBird(x: number, y: number) {
-    this.pos.set(clamp(x, 37, this.w - 37), clamp(y, 86, this.h - 90), 0);
+    this.pos.set(clamp(x, 37, this.w - 37), clamp(y, 146, this.h - 95), 0);
   }
 
   private approachHand() {
@@ -603,7 +604,8 @@ export class ParrotController {
     const step = 1 - Math.exp(-10 * dt);
     this.moveBird(this.pos.x + dx * step, this.pos.y + dy * step);
     this.T.yaw = this.contactSide * 0.24;
-    this.hand.rotation.z = 0.16 + wave * 0.09;
+    this.hand.scale.x = this.contactSide;
+    this.hand.rotation.z = this.contactSide * (0.16 + wave * 0.09);
   }
 
   private onDown = (e: PointerEvent) => {
@@ -660,12 +662,14 @@ export class ParrotController {
         this.setState('PERCHED');
       }
       if (g.region === 'hand') {
-        this.tip.set(clamp(this.origin.x + dx, 25, this.w - 40), clamp(this.origin.y + dy, 22, this.h - 143));
+        this.tip.set(clamp(this.origin.x + dx, 25, this.w - 40), clamp(this.origin.y + dy, 78, this.h - 143));
         this.T.hy = clamp((this.tip.x - this.pos.x) / 120, -0.65, 0.65);
       } else this.moveBird(this.origin.x + dx, this.origin.y + dy);
       return;
     }
     if (g.region === 'hand' || g.moved < 14) return;
+    // Only a change of direction counts as a stroke during a potential drag.
+    if (g.moved - Math.hypot(dx, dy) < 4) return;
     if (g.region === 'dislike') { if (this.state !== 'ANGRY_BITING') this.setState('ANGRY_BITING'); return; }
     const avg = g.speeds.reduce((a, b) => a + b, 0) / g.speeds.length;
     if (avg > 3.2) { if (this.state !== 'ANGRY_BITING') this.setState('ANGRY_BITING'); return; } // 너무 거칠게 문지르면 화남
