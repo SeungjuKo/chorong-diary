@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BathIcon, FeatherIcon, HeartIcon, AlbumIcon } from '../components/icons';
+import { HeartIcon, AlbumIcon } from '../components/icons';
 import { PhotoViewer } from '../components/PhotoViewer';
 import { PageTitle, Tape } from '../components/ui';
 import { api } from '../lib/api';
@@ -10,11 +10,11 @@ import type { Photo } from '../lib/types';
 import { perchRef } from '../state/bus';
 import { useDiary } from '../state/diary';
 
-type Filter = 'all' | 'wing' | 'bath' | 'favorite';
+type Filter = 'all' | 'favorite';
 const TAPES = ['#FFC9DB', '#C8EED6', '#FFE9A8', '#D9D2FF', '#BFE3FF'];
 
 export function GalleryTab() {
-  const { photosByMonth, loadMonth, days, refreshPhotos } = useDiary();
+  const { photosByMonth, loadMonth, refreshPhotos } = useDiary();
   const now = new Date();
   const [loadedMonths, setLoadedMonths] = useState(0);
   const [emptyStreak, setEmptyStreak] = useState(0);
@@ -44,20 +44,9 @@ export function GalleryTab() {
     if (loadedMonths === 0) loadMore();
   }, [loadedMonths, loadMore]);
 
-  // 필터에 해당하는 날짜가 있는 달은 따로 불러온다
   useEffect(() => {
-    if (filter === 'favorite') {
-      api.favorites().then(setFavorites).catch(() => setFavorites([]));
-      return;
-    }
-    if (filter === 'wing' || filter === 'bath') {
-      const months = new Set(Object.values(days).filter(d => d.care[filter]).map(d => d.date.slice(0, 7)));
-      months.forEach(mk => {
-        const [y, m] = mk.split('-').map(Number);
-        loadMonth(y, m - 1);
-      });
-    }
-  }, [filter, days, loadMonth]);
+    if (filter === 'favorite') api.favorites().then(setFavorites).catch(() => setFavorites([]));
+  }, [filter]);
 
   const allPhotos = useMemo(
     () =>
@@ -73,9 +62,8 @@ export function GalleryTab() {
       const latest = new Map(allPhotos.map(p => [String(p.id), p]));
       return (favorites ?? []).map(p => latest.get(String(p.id)) ?? p).filter(p => p.favorite);
     }
-    if (filter === 'all') return allPhotos;
-    return allPhotos.filter(p => days[p.date]?.care[filter]);
-  }, [filter, allPhotos, favorites, days]);
+    return allPhotos;
+  }, [filter, allPhotos, favorites]);
 
   const exhausted = emptyStreak >= 12;
   const oldest = shiftMonth(now.getFullYear(), now.getMonth(), -(loadedMonths - 1));
@@ -83,25 +71,14 @@ export function GalleryTab() {
   return (
     <div className="space-y-4">
       <PageTitle title="초롱이 사진첩" sub="우리 초롱이 폴라로이드 북" />
-      <section ref={perchRef('gallery')} className="card relative !mt-2 p-4">
-        <p className="mb-3 flex items-center gap-1.5 text-[13px] text-mute">
-          <AlbumIcon size={22} /> 날짜 상관없이 붙인 사진을 모두 모아 봐요
-        </p>
-        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          <FilterChip on={filter === 'all'} onClick={() => setFilter('all')}>
-            전체
-          </FilterChip>
-          <FilterChip on={filter === 'wing'} onClick={() => setFilter('wing')}>
-            <FeatherIcon size={16} /> 윙컷한 날
-          </FilterChip>
-          <FilterChip on={filter === 'bath'} onClick={() => setFilter('bath')}>
-            <BathIcon size={16} /> 목욕한 날
-          </FilterChip>
-          <FilterChip on={filter === 'favorite'} onClick={() => setFilter('favorite')}>
-            <HeartIcon size={16} /> 즐겨찾기 하트
-          </FilterChip>
-        </div>
-      </section>
+      <div ref={perchRef('gallery')} className="relative !mt-2 flex gap-2" role="group" aria-label="사진 필터">
+        <FilterChip on={filter === 'all'} onClick={() => setFilter('all')}>
+          전체
+        </FilterChip>
+        <FilterChip on={filter === 'favorite'} onClick={() => setFilter('favorite')}>
+          <HeartIcon size={16} /> 즐겨찾기 하트
+        </FilterChip>
+      </div>
 
       {shown.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 border-dashed px-6 py-10 text-center">
@@ -166,6 +143,7 @@ function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => voi
   return (
     <button
       type="button"
+      aria-pressed={on}
       onClick={onClick}
       className={`flex shrink-0 items-center gap-1 rounded-full border-[1.5px] px-3.5 py-1.5 font-round text-[13px] transition ${
         on ? 'border-pink bg-blush text-pink-deep' : 'border-line bg-white text-mute'

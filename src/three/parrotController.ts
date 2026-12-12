@@ -21,7 +21,7 @@ export interface ParrotHooks {
 }
 
 const MODEL_URL = '/parrot.glb';
-const S = 88; // 모델 1 단위 = 88px
+const S = 120; // 모델 1 단위 = 120px
 const BODY_Y = 0.34; // 발 → 몸 중심 (모델 단위)
 const CAM_DIST = 900;
 const TAU = Math.PI * 2;
@@ -101,7 +101,7 @@ export class ParrotController {
 
   // 입력
   private hand = makeHand();
-  private tip = new THREE.Vector2(42, 0);
+  private tip = new THREE.Vector2(46, 0);
   private manual = false;
   private dragging = false;
   private origin = new THREE.Vector2();
@@ -178,7 +178,7 @@ export class ParrotController {
     const r = this.container.getBoundingClientRect();
     this.w = Math.max(1, r.width);
     this.h = Math.max(1, r.height);
-    this.tip.set(clamp(this.tip.x, 25, this.w - 40), clamp(this.tip.y || this.h - 166, 78, this.h - 147));
+    this.tip.set(clamp(this.tip.x, 37, this.w - 37), clamp(this.tip.y || this.h - 166, 78, this.h - 147));
     if (this.manual) this.moveBird(this.pos.x, this.pos.y);
     this.renderer.setSize(this.w, this.h, false);
     this.camera.aspect = this.w / this.h;
@@ -189,7 +189,7 @@ export class ParrotController {
   setPerch(id: string) {
     if (id === this.perchId) return;
     this.perchId = id;
-    this.hand.scale.x = 1;
+    this.hand.scale.x = this.tip.x < this.w / 2 ? -1 : 1;
     this.hand.visible = id !== 'settings';
     if (id === 'settings') {
       this.flight = null;
@@ -203,15 +203,18 @@ export class ParrotController {
 
   /* ---------------- 횃대 ---------------- */
   private bottomPerch() {
-    return new THREE.Vector2(this.w - 58, this.h - 96);
+    return new THREE.Vector2(this.w - 58, this.h - 145);
   }
   private perchPoint(): { p: THREE.Vector2; visible: boolean } {
-    const el = this.hooks.perch(this.perchId);
+    // 달력 전체가 보일 때는 마지막 주 날짜 위에 앉지 않는다.
+    const calendar = this.perchId === 'daily' ? this.hooks.perch('calendar') : undefined;
+    const onCalendar = calendar && calendar.getBoundingClientRect().top - this.container.getBoundingClientRect().top >= 112;
+    const el = onCalendar ? calendar : this.hooks.perch(this.perchId);
     const cr = this.container.getBoundingClientRect();
     if (!el) return { p: this.bottomPerch(), visible: false };
     const r = el.getBoundingClientRect();
-    const p = new THREE.Vector2(clamp(r.right - cr.left - 48, 46, this.w - 46), r.top - cr.top + 2);
-    return { p, visible: r.width > 0 && p.y > 70 && p.y < this.h - 120 };
+    const p = new THREE.Vector2(clamp(r.right - cr.left - (onCalendar || this.perchId === 'calendar' ? 69 : 43), 46, this.w - 46), r.top - cr.top + 2);
+    return { p, visible: r.width > 0 && p.y > 112 && p.y < this.h - 120 };
   }
   private home() {
     return this.useBottom ? this.bottomPerch() : this.perchPoint().p;
@@ -332,10 +335,11 @@ export class ParrotController {
     const T = this.T, t = this.stateT;
     // 기본값
     T.eye = 0; T.beak = 0; T.fluff = 0; T.crest = 0; T.lunge = 0; T.scale = 1; T.neck = 0; T.bob = 0;
-    if (this.state !== 'FLYING') { T.flap = 0; T.pitch = 0.06; T.bank = 0; T.tail = 0; }
+    if (this.state !== 'FLYING') { T.flap = 0; T.pitch = 0.06; T.bank = 0; T.tail = -0.9; // 앉을 때 꼬리를 뒤로 들어 요일과 버튼을 가리지 않게 한다
+    }
 
     // 바라볼 방향: 기본은 화면 가운데 쪽으로 3/4
-    const faceCenter = 0.42 * Math.sign(this.w / 2 - this.pos.x || 1);
+    const faceCenter = 0.77 * Math.sign(this.w / 2 - this.pos.x || 1);
 
     switch (this.state) {
       case 'FLYING':
@@ -435,7 +439,10 @@ export class ParrotController {
     if (this.state === 'FLYING' && this.flight) this.updateFlight(dt);
     else if (!this.manual) this.followPerch(dt);
     if (this.cuddle > 0) this.nuzzle(dt);
-    else this.hand.rotation.z = this.hand.scale.x * 0.16;
+    else {
+      if (Math.abs(this.tip.x - this.pos.x) > 32) this.hand.scale.x = Math.sign(this.tip.x - this.pos.x);
+      this.hand.rotation.z = this.hand.scale.x * 0.16;
+    }
     this.updateState(dt);
 
     // 값 부드럽게 따라가기 (상태마다 반응 속도 다르게)
@@ -599,8 +606,8 @@ export class ParrotController {
       return;
     }
     const wave = this.reduced ? 0 : Math.sin((3 - this.cuddle) * 8);
-    const dx = this.tip.x - this.contactSide * (19 + wave * 3) - head.x;
-    const dy = this.tip.y - 5 + 6 * wave - head.y;
+    const dx = this.tip.x - this.contactSide * (16 + wave * 3) - head.x;
+    const dy = this.tip.y - 17 + 6 * wave - head.y;
     const step = 1 - Math.exp(-10 * dt);
     this.moveBird(this.pos.x + dx * step, this.pos.y + dy * step);
     this.T.yaw = this.contactSide * 0.24;
@@ -608,6 +615,7 @@ export class ParrotController {
     this.hand.rotation.z = this.contactSide * (0.16 + wave * 0.09);
   }
 
+  private pressedDay: HTMLButtonElement | null = null;
   private onDown = (e: PointerEvent) => {
     if (!this.model || this.gesture || !e.isPrimary || e.button !== 0) return;
     if (this.container.style.visibility === 'hidden' || document.querySelector('[role="dialog"]')) return;
@@ -619,6 +627,9 @@ export class ParrotController {
     const isHand = this.hand.visible && this.raycaster.intersectObject(this.hand, true).length > 0;
     const region = isHand ? 'hand' : this.hit(e.clientX, e.clientY);
     if (!region) return;
+    // 날짜 위에 손이나 초롱이가 놓여도 짧은 탭으로 날짜를 선택할 수 있게 한다.
+    const dateButton = (e.target as Element).closest<HTMLButtonElement>('[data-calendar-day]');
+    this.pressedDay = dateButton;
     this.dragging = false;
     this.origin.set(isHand ? this.tip.x : this.pos.x, isHand ? this.tip.y : this.pos.y);
     if (e.isTrusted) this.container.setPointerCapture(e.pointerId);
@@ -662,7 +673,7 @@ export class ParrotController {
         this.setState('PERCHED');
       }
       if (g.region === 'hand') {
-        this.tip.set(clamp(this.origin.x + dx, 25, this.w - 40), clamp(this.origin.y + dy, 78, this.h - 143));
+        this.tip.set(clamp(this.origin.x + dx, 37, this.w - 37), clamp(this.origin.y + dy, 78, this.h - 143));
         this.T.hy = clamp((this.tip.x - this.pos.x) / 120, -0.65, 0.65);
       } else this.moveBird(this.origin.x + dx, this.origin.y + dy);
       return;
@@ -689,6 +700,14 @@ export class ParrotController {
     e.stopPropagation();
     this.gesture = null;
     window.setTimeout(() => { this.swallowClick = false; }, 350);
+    const day = this.pressedDay;
+    this.pressedDay = null;
+    if (day && !this.dragging && g.moved < 8) {
+      this.swallowClick = false;
+      day.click();
+      this.swallowClick = true;
+      return;
+    }
     if (this.dragging || g.region === 'hand') {
       this.dragging = false;
       if (!this.cuddle) this.approachHand();
@@ -731,6 +750,7 @@ export class ParrotController {
   private onCancel = (e: PointerEvent) => {
     if (this.gesture?.id !== e.pointerId) return;
     this.gesture = null;
+    this.pressedDay = null;
     this.dragging = false;
     this.swallowClick = false;
   };

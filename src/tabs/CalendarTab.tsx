@@ -1,8 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CareCapsules } from '../components/Header';
 import { ChevronIcon } from '../components/icons';
-import { CARE_META, CARE_ORDER } from '../lib/care';
 import { monthKey, shiftMonth, todayKey, toKey } from '../lib/date';
 import { mascotBus, perchRef, perchRegistry } from '../state/bus';
 import { useDiary } from '../state/diary';
@@ -11,7 +9,7 @@ import { DailyNote } from './DailyNote';
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
 export function CalendarTab({ selected, onSelect }: { selected: string | null; onSelect: (d: string | null) => void }) {
-  const { days, photosByMonth, loadMonth, refreshPhotos } = useDiary();
+  const { photosByMonth, loadMonth, refreshPhotos } = useDiary();
   const now = new Date();
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [dir, setDir] = useState(0);
@@ -29,7 +27,7 @@ export function CalendarTab({ selected, onSelect }: { selected: string | null; o
     setCursor(c => (c.y === y && c.m === m - 1 ? c : { y, m: m - 1 }));
   }, [selected]);
 
-  // 날짜를 고르면 다꾸 노트가 보이도록 부드럽게 스크롤
+  // 날짜를 고르면 사진과 일기가 보이도록 부드럽게 스크롤
   const prevSelected = useRef(selected);
   useEffect(() => {
     if (prevSelected.current === selected) return; // 처음 열 때는 스크롤하지 않음
@@ -67,9 +65,7 @@ export function CalendarTab({ selected, onSelect }: { selected: string | null; o
   };
 
   return (
-    <div className="space-y-4">
-      <CareCapsules />
-
+    <div className="space-y-4 pt-12">
       <section ref={perchRef('calendar')} className="card relative p-3.5 pt-3">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-1">
@@ -83,7 +79,7 @@ export function CalendarTab({ selected, onSelect }: { selected: string | null; o
               <ChevronIcon dir="right" size={16} />
             </button>
           </div>
-          <button type="button" onClick={goToday} className="jelly-soft mr-1 px-3.5 py-1.5 text-[13px]">
+          <button type="button" onClick={goToday} className="jelly-soft mr-7 px-3.5 py-1.5 text-[13px]">
             오늘
           </button>
         </div>
@@ -115,14 +111,12 @@ export function CalendarTab({ selected, onSelect }: { selected: string | null; o
             {cells.map((date, idx) => {
               if (!date) return <span key={`e${idx}`} />;
               const photos = photosByDate[date] ?? [];
-              const rec = days[date];
-              const careKeys = rec ? CARE_ORDER.filter(k => rec.care[k]) : [];
               const isToday = date === today;
               const isSel = date === selected;
               const dow = idx % 7;
               return (
                 <motion.button
-                  key={date}
+                  key={date} data-calendar-day
                   type="button"
                   whileTap={{ scale: 0.92 }}
                   onClick={() => onSelect(isSel ? null : date)}
@@ -149,13 +143,6 @@ export function CalendarTab({ selected, onSelect }: { selected: string | null; o
                       <RibbonBadge n={photos.length - 1} />
                     </span>
                   )}
-                  {careKeys.length > 0 && (
-                    <span className="mt-[2px] flex h-[7px] items-center justify-center gap-[2px]">
-                      {careKeys.slice(0, 4).map(k => (
-                        <span key={k} className="h-[6px] w-[6px] rounded-full ring-1 ring-white" style={{ background: CARE_META[k].dot }} />
-                      ))}
-                    </span>
-                  )}
                 </motion.button>
               );
             })}
@@ -170,7 +157,6 @@ export function CalendarTab({ selected, onSelect }: { selected: string | null; o
           </motion.div>
         )}
       </AnimatePresence>
-      {!selected && <p className="pb-2 text-center text-[13px] text-mute">날짜를 콕 누르면 그날의 다꾸 노트가 열려요</p>}
     </div>
   );
 }

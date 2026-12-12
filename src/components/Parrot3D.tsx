@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
-import { chorongLines } from '../lib/care';
-import { useDiary } from '../state/diary';
+import { RANDOM_LINES } from '../lib/care';
 import { mascotBus, perchRegistry } from '../state/bus';
 import { ParrotController, type LineKind } from '../three/parrotController';
 import { HeartIcon } from './icons';
@@ -13,7 +12,6 @@ let hid = 0;
 
 /** 앱 화면 위 투명 캔버스에 그리는 3D 초롱이. 포인터는 초롱이를 만질 때만 가로챈다 */
 export default function Parrot3D({ perchId, onFail }: { perchId: string; onFail: () => void }) {
-  const { summary, settings } = useDiary();
   const boxRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
   const ctrl = useRef<ParrotController | null>(null);
@@ -24,7 +22,7 @@ export default function Parrot3D({ perchId, onFail }: { perchId: string; onFail:
   const lastLine = useRef('');
 
   lines.current = kind => {
-    const pool = kind === 'pet' ? PET_LINES : kind === 'angry' ? ANGRY_LINES : chorongLines(summary, settings);
+    const pool = kind === 'pet' ? PET_LINES : kind === 'angry' ? ANGRY_LINES : RANDOM_LINES;
     let line = pool[Math.floor(Math.random() * pool.length)];
     if (line === lastLine.current) line = pool[(pool.indexOf(line) + 1) % pool.length];
     lastLine.current = line;

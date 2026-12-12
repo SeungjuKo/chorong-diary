@@ -172,11 +172,11 @@ const rotX = (v, a) => V(v.x, v.y * Math.cos(a) - v.z * Math.sin(a), v.y * Math.
 // 몸통: 앞가슴이 둥글고 아래로 갈수록 꼬리 쪽으로 가늘어지는 달걀형
 const body = new MeshBuilder('Body').add(orient(sphere(72, 54, d => {
   const p = d.clone();
-  p.multiply(V(0.178, 0.3, 0.205));
+  p.multiply(V(0.19, 0.3, 0.214));
   if (d.z > 0) p.z *= 1 + 0.12 * d.z * (1 - Math.abs(d.y));      // 앞가슴
   if (d.y < 0) p.x *= 1 + 0.28 * d.y;                              // 아래쪽 좁게
   if (d.z < 0) p.z *= 0.9;                                         // 등 평평
-  if (d.y > 0) { const k = d.y * d.y; p.y *= 1 + 0.4 * k; p.x *= 1 - 0.3 * k; p.z *= 1 - 0.22 * k; } // 위쪽은 목으로 이어지게 길고 가늘게
+  if (d.y > 0) { const k = d.y * d.y; p.y *= 1 + 0.4 * k; p.x *= 1 - 0.19 * k; p.z *= 1 - 0.22 * k; } // 위쪽은 목으로 이어지게 길고 가늘게
   return rotX(p, BODY_TILT).add(BODY_C);
 })), p => {
   const w = along(p.y, [['hips', 0.3], ['spine', 0.45], ['chest', 0.57], ['neck', 0.68], ['head', 0.78]]);
@@ -197,6 +197,23 @@ const head = new MeshBuilder('Head').add(orient(sphere(60, 44, d => {
     d.z * (0.17 - 0.012 * d.z) + 0.022 * Math.min(0, d.y) - 0.012 * top * top,
   ).add(HEAD_C);
 })), p => along(Math.max(p.y, 0.68), [['neck', 0.61], ['head', 0.75]]), 'head').normals();
+
+// 사진의 뒤로 삐친 정수리 잔깃. 머리와 같은 뼈와 표정 변형을 따른다.
+for (let row = 0; row < 3; row++) {
+  for (let i = -5; i <= 5; i++) {
+    const j = hash(i, row, 9);
+    const x = i * 0.016 + (j - 0.5) * 0.009;
+    const y = 0.92 - 2.8 * x * x - row * row * 0.004;
+    const z = 0.125 - row * 0.047;
+    head.add(orient(sweep({
+      P0: V(x, y - 0.037, z), P1: V(x, y + 0.009, z - 0.024),
+      P2: V(x * 1.12, y + 0.004 + j * 0.017, z - 0.05 - j * 0.029),
+      hint: () => V(1, 0, 0), seg: 6, ring: 6, u0: 0.2, u1: 0.24, v0: 0.16, v1: 0.24,
+      rw: t => 0.014 * Math.sin(Math.PI * t), rh: t => 0.006 * Math.sin(Math.PI * t),
+    })), () => [['head', 1]], 'head');
+  }
+}
+head.normals();
 
 // 부리: 위는 갈고리처럼 휘고, 아래는 짧게. 위아래 분리
 const X = () => V(1, 0, 0);
@@ -373,8 +390,8 @@ function toJpeg(name, w, h, rgb, q) {
 
 const C = {
   chest: hex('#6b625c'), chestEdge: hex('#d3cbc2'), neck: hex('#524944'),
-  back: hex('#24592f'), backEdge: hex('#346c3c'), belly: hex('#2f6544'),
-  crown: hex('#3d3430'), cheek: hex('#3d6326'), cheekLight: hex('#53792f'), throat: hex('#625953'),
+  back: hex('#24592f'), backEdge: hex('#346c3c'), belly: hex('#395b4c'),
+  crown: hex('#3d3430'), cheek: hex('#3d6326'), cheekLight: hex('#456333'), throat: hex('#625953'),
   wingHi: hex('#2f733a'), wing: hex('#256834'), flight: hex('#215c42'), tip: hex('#1d4e5e'),
   tail: hex('#5a4b43'), tailDark: hex('#3b312c'),
   beak: hex('#2b292b'), beakHi: hex('#4c4749'), feet: hex('#544c4e'), feetHi: hex('#6e6567'),
@@ -382,12 +399,14 @@ const C = {
 // 깃털 한 장 안의 음영: 가운데 깃대, 가장자리 밝은 테(가슴 비늘 무늬), 잔 깃가지 결
 function featherShade(f, x, y, edgeAmt, edgeColor, base) {
   const dome = Math.sqrt(Math.max(0, 1 - f.d * f.d));
-  const barbs = fbm(x * 9 + f.dx * 3, y * 2.5, 7);
-  let c = scale(base, 0.78 + 0.22 * dome + (f.jit - 0.5) * 0.12 + (barbs - 0.5) * 0.18);
+  // 잔깃이 깃대를 따라 사선으로 갈라지고 가장자리에서 가늘어진다.
+  const strand = y + 0.54 * Math.abs(f.dx) + 0.05 * Math.sin(x * 5);
+  const barbs = 0.56 * fbm(x * 3, strand * 11, 7) + 0.22 * (1 + Math.cos(strand * 46 + f.jit * 7));
+  let c = scale(base, 0.78 + 0.22 * dome + (f.jit - 0.5) * 0.29 + (barbs - 0.5) * 0.44);
   c = mix(c, scale(base, 0.55), smooth(0.55, 0.2, f.d) * 0.25 * edgeAmt);         // 깃털 가운데 진한 부분
-  c = mix(c, edgeColor, smooth(0.8, 0.97, f.d) * edgeAmt);                         // 밝은 테두리
+  c = mix(c, edgeColor, smooth(0.68, 0.95, f.d) * edgeAmt);                         // 밝은 테두리
   c = mix(c, scale(base, 1.15), Math.exp(-((f.dx * 0.64) ** 2) / 0.0012) * 0.25 * dome); // 깃대
-  return { c, h: dome * 0.7 + barbs * 0.3 };
+  return { c, h: dome * 0.76 + barbs * 0.24 };
 }
 
 console.time('텍스처');
@@ -402,7 +421,14 @@ const bodyTex = makeTexture('body', 2048, 1024, (u, v) => {
   base = mix(base, C.crown, smooth(0.45, 0.85, r.y) * (1 - front)); // 뒷목은 머리색과 이어지게
   const x = u * 84, y = v * 58, f = feather(x, y, 84, 1);
   const edgeCol = mix(C.backEdge, C.chestEdge, chestAmt);
-  return featherShade(f, x, y, 0.15 + 0.7 * chestAmt * (1 - top * 0.4), edgeCol, base);
+  // 사진의 회갈색 가슴깃은 잔결 위에 크림색 반달 띠가 층층이 겹친다.
+  const layer = feather(u * 34, v * 36 + 0.28 * Math.sin(ph * 4), 34, 8);
+  const bib = chestAmt * smooth(0.95, 0.62, r.y);
+  const shade = featherShade(f, x, y, 0.18 + 0.35 * bib, edgeCol, base);
+  const rim = smooth(0.67, 0.95, layer.d);
+  shade.c = mix(scale(shade.c, 1 - bib * 0.27), edgeCol, bib * rim * 0.72);
+  shade.h += bib * (1 - layer.d) * 0.56;
+  return shade;
 });
 const headTex = makeTexture('head', 1024, 512, (u, v) => {
   const th = v * Math.PI, ph = u * Math.PI * 2;
@@ -414,16 +440,16 @@ const headTex = makeTexture('head', 1024, 512, (u, v) => {
   base = mix(base, mix(C.cheek, C.cheekLight, smooth(0.2, -0.3, r.y)), cheek);
   base = mix(base, C.throat, throat * (1 - cheek));
   const x = u * 76, y = v * 40, f = feather(x, y, 76, 2);
-  return featherShade(f, x, y, 0.08 + 0.6 * throat, mix(C.crown, C.chestEdge, throat), base);
+  return featherShade(f, x, y, 0.21 + 0.48 * throat, mix(C.crown, C.chestEdge, 0.37 + 0.63 * throat), base);
 }, 1.6);
 const wingTex = makeTexture('wing', 1024, 1024, (u, v) => {
   let base = v < 0.3 ? mix(C.wingHi, C.wing, v / 0.3) : v < 0.7 ? mix(C.wing, C.flight, (v - 0.3) / 0.4) : mix(C.flight, C.tip, smooth(0.7, 0.95, v));
   if (v < 0.55) {
-    const x = u * 8, y = v * 18, f = feather(x, y, 8, 3);
-    return featherShade(f, x, y, 0.4, scale(base, 1.3), base);
+    const x = u * 15, y = v * 29, f = feather(x, y, 15, 3);
+    return featherShade(f, x, y, 0.66, scale(base, 1.58), base);
   }
   // 칼깃: 길쭉한 깃 여러 장, 가장자리 어둡고 깃대는 밝게, 사선 깃가지 결
-  const lane = u * 8, fl = frac(lane), dist = Math.abs(fl - 0.5);
+  const lane = u * 12, fl = frac(lane), dist = Math.abs(fl - 0.5);
   const barbs = 0.5 + 0.5 * Math.sin(v * 220 + dist * 60 + hash(Math.floor(lane), 0, 4) * 6);
   let c = scale(base, 0.85 + 0.15 * barbs);
   c = mix(c, scale(base, 0.45), smooth(0.38, 0.5, dist));

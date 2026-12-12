@@ -69,7 +69,7 @@ export function summarize(days: DayRecord[], settings: Settings): CareSummary {
   };
 }
 
-const RANDOM_LINES = [
+export const RANDOM_LINES = [
   '엄마는 왜 이렇게 동그랗게 생겼어?',
   '엄마 나랑 같이 놀아줘서 고마워.',
   '해바라기씨 하나만 줘!',
@@ -81,12 +81,3 @@ const RANDOM_LINES = [
   '삐약! 아니 꺅!',
   '지우 엄마, 숙제 다 했어? 나랑 놀자',
 ];
-
-export function chorongLines(summary: CareSummary, settings: Settings) {
-  const lines = [...RANDOM_LINES];
-  if (summary.wingDue) lines.push(`윙컷한 지 ${settings.wingCycleDays}일 넘었어! 날개 봐줘!`, `날개가 길어져서 멀리 날 수 있을 것 같아!`);
-  if (summary.weighDue) lines.push('이번 주 내 몸무게 재줄 거지?');
-  if (summary.vetDays !== undefined && summary.vetDays <= 3) lines.push(summary.vetDays === 0 ? '오늘 병원 가는 날이야... 안아 줘' : `병원 가기 ${summary.vetDays}일 전이야. 떨려!`);
-  if (summary.lastWeight) lines.push(`나 지금 ${summary.lastWeight.grams.toFixed(1)}g! 딱 좋지?`);
-  return lines;
-}

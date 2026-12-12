@@ -10,7 +10,6 @@ import type { TabKey } from './lib/types';
 import { useDiary } from './state/diary';
 import { CalendarTab } from './tabs/CalendarTab';
 import { GalleryTab } from './tabs/GalleryTab';
-import { HealthTab } from './tabs/HealthTab';
 import { SettingsTab } from './tabs/SettingsTab';
 import { ChorongIdleSvg } from './components/ChorongSvg';
 import { useMascot3D } from './state/mascotMode';
@@ -69,7 +68,6 @@ export default function App() {
                   >
                     {tab === 'calendar' && <CalendarTab selected={selected} onSelect={setSelected} />}
                     {tab === 'gallery' && <GalleryTab />}
-                    {tab === 'health' && <HealthTab />}
                     {tab === 'settings' && <SettingsTab />}
                   </motion.div>
                 </AnimatePresence>

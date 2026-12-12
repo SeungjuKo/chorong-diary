@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { ChorongIdleSvg } from '../components/ChorongSvg';
-import { BirdIcon, DownloadIcon, HeartLockIcon, KeyIcon, UploadIcon } from '../components/icons';
+import { BirdIcon, DownloadIcon, HeartLockIcon, UploadIcon } from '../components/icons';
 import { PageTitle, SectionTitle } from '../components/ui';
 import { MASCOT_EVENT } from '../components/useMascotSprites';
 import { useMascot3D } from '../state/mascotMode';
@@ -12,20 +12,13 @@ import { useDiary } from '../state/diary';
 
 export function SettingsTab() {
   const [mascot3d, setMascot3d] = useMascot3D();
-  const { lock, settings, saveSettings, days, updateDay, showToast, refresh } = useDiary();
-  const [wing, setWing] = useState(settings.wingCycleDays);
-  const [weigh, setWeigh] = useState(settings.weighCycleDays);
+  const { lock, settings, days, updateDay, showToast, refresh } = useDiary();
   const [lockOnOpen, setLockOnOpen] = useState(true);
   const [step, setStep] = useState('');
   const [hasCustom, setHasCustom] = useState({ idle: false, fly: false });
   const importRef = useRef<HTMLInputElement>(null);
   const idleRef = useRef<HTMLInputElement>(null);
   const flyRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setWing(settings.wingCycleDays);
-    setWeigh(settings.weighCycleDays);
-  }, [settings]);
 
   useEffect(() => {
     kvGet<boolean>('lock-on-open').then(v => setLockOnOpen(v ?? true));
@@ -125,32 +118,6 @@ export function SettingsTab() {
         </button>
         <button type="button" onClick={lock} className="jelly w-full py-3 text-[15px]">
           지금 바로 잠그기
-        </button>
-      </section>
-
-      <section className="card p-4">
-        <SectionTitle>
-          <span className="flex items-center gap-1.5">
-            <KeyIcon size={24} /> 케어 알림 주기
-          </span>
-        </SectionTitle>
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="block">
-            <span className="mb-1 block px-1 text-[12px] text-mute">윙컷 주기 (일)</span>
-            <input type="number" inputMode="numeric" min={7} max={365} value={wing} onChange={e => setWing(Number(e.target.value))} className="input w-full" />
-          </label>
-          <label className="block">
-            <span className="mb-1 block px-1 text-[12px] text-mute">체중 측정 주기 (일)</span>
-            <input type="number" inputMode="numeric" min={1} max={60} value={weigh} onChange={e => setWeigh(Number(e.target.value))} className="input w-full" />
-          </label>
-        </div>
-        <button
-          type="button"
-          disabled={wing === settings.wingCycleDays && weigh === settings.weighCycleDays}
-          onClick={() => saveSettings({ wingCycleDays: wing, weighCycleDays: weigh })}
-          className="jelly-soft mt-3 w-full py-2.5 text-[14px] disabled:opacity-50"
-        >
-          주기 저장하기
         </button>
       </section>
 

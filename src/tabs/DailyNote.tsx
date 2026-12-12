@@ -1,20 +1,19 @@
-import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
-import { CARE_ICONS, CameraIcon, HeartIcon, MoodStamp, PencilIcon, PlusIcon } from '../components/icons';
+import { CameraIcon, HeartIcon, MoodStamp, PencilIcon, PlusIcon } from '../components/icons';
 import { PhotoViewer } from '../components/PhotoViewer';
-import { BottomSheet, SectionTitle, Tape } from '../components/ui';
-import { CARE_META, CARE_ORDER, MOODS, TREATS, emptyDay } from '../lib/care';
+import { SectionTitle, Tape } from '../components/ui';
+import { MOODS, emptyDay } from '../lib/care';
 import { prettyDate } from '../lib/date';
 import { kvDel, kvGet, kvSet } from '../lib/db';
-import type { CareItem, CareKey, DayRecord, Mood } from '../lib/types';
+import type { DayRecord, Mood } from '../lib/types';
 import { perchRef } from '../state/bus';
 import { useDiary } from '../state/diary';
 
 const TAPES = ['#FFC9DB', '#C8EED6', '#FFE9A8', '#D9D2FF', '#BFE3FF'];
 
 export function DailyNote({ date, onJump }: { date: string; onJump: (date: string) => void }) {
-  const { days, photosOn, upload, uploading, updateDay, loadMonth, refreshPhotos } = useDiary();
+  const { days, photosOn, upload, uploading, loadMonth, refreshPhotos } = useDiary();
   const record = days[date] ?? emptyDay(date);
   const photos = photosOn(date);
   const lastYear = oneYearAgo(date);
@@ -26,7 +25,6 @@ export function DailyNote({ date, onJump }: { date: string; onJump: (date: strin
     loadMonth(y, m - 1);
   }, [lastYear, loadMonth]);
   const [viewer, setViewer] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<CareKey | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -38,11 +36,8 @@ export function DailyNote({ date, onJump }: { date: string; onJump: (date: strin
   return (
     <section ref={perchRef('daily')} className="card relative scroll-mt-28 overflow-visible p-4">
       <Tape color="#FFC9DB" rotate={-6} className="-top-3 left-6" />
-      <div className="mb-3 flex items-end justify-between">
-        <div>
-          <p className="font-round text-[18px] text-ink">{prettyDate(date)}</p>
-          <p className="text-[12px] text-mute">오늘의 초롱이 다꾸 노트</p>
-        </div>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="font-round text-[18px] text-ink">{prettyDate(date)}</h2>
         <button type="button" onClick={pick} disabled={!!uploading} className="jelly flex items-center gap-1 px-3.5 py-2 text-[13px]">
           <CameraIcon size={18} />
           {uploading ? `올리는 중 ${uploading}` : '사진 붙이기'}
@@ -127,55 +122,11 @@ export function DailyNote({ date, onJump }: { date: string; onJump: (date: strin
 
       <div className="dash-divider my-3" />
 
-      {/* 케어 스티커 */}
-      <SectionTitle right={<span className="text-[12px] text-mute">콕 눌러서 기록</span>}>케어 스티커</SectionTitle>
-      <div className="grid grid-cols-4 gap-2">
-        {CARE_ORDER.map(k => {
-          const done = !!record.care[k];
-          const Icon = CARE_ICONS[k];
-          return (
-            <motion.button
-              key={k}
-              type="button"
-              whileTap={{ scale: 0.9, rotate: -4 }}
-              onClick={() => setSheet(k)}
-              className={`relative flex flex-col items-center gap-1 rounded-[18px] border-[1.5px] px-1 py-2 ${done ? 'border-pink' : 'border-[#FFE6EE] bg-[#FFFBFC]'}`}
-              style={done ? { background: CARE_META[k].bg } : undefined}
-              aria-pressed={done}
-            >
-              <span className={done ? '' : 'opacity-60 grayscale-[35%]'}>{Icon({ size: 30 })}</span>
-              <span className="font-round text-[11px] text-ink">{CARE_META[k].short}</span>
-              {done && <CareBadge k={k} item={record.care[k]!} />}
-            </motion.button>
-          );
-        })}
-      </div>
-
-      <div className="dash-divider my-4" />
-
       <DiaryNote date={date} record={record} />
 
-      <CareSheet date={date} record={record} k={sheet} onClose={() => setSheet(null)} updateDay={updateDay} />
       <PhotoViewer photos={photos} index={viewer} onClose={() => setViewer(null)} />
       <PhotoViewer photos={memories} index={memoryViewer} onClose={() => setMemoryViewer(null)} />
     </section>
-  );
-}
-
-function CareBadge({ k, item }: { k: CareKey; item: CareItem }) {
-  let text = '';
-  if (k === 'weight' && item.grams) text = `${item.grams.toFixed(1)}g`;
-  if (k === 'poop') text = item.status === 'warn' ? '주의' : '정상';
-  if (!text)
-    return (
-      <span className="absolute -right-1 -top-1">
-        <HeartIcon size={16} color="#FF6B9E" />
-      </span>
-    );
-  return (
-    <span className={`absolute -right-1.5 -top-2 rounded-full border border-white px-1.5 py-[1px] font-round text-[10px] text-white ${k === 'poop' && item.status === 'warn' ? 'bg-[#F0A04B]' : 'bg-pink'}`}>
-      {text}
-    </span>
   );
 }
 
@@ -304,182 +255,6 @@ function DiaryNote({ date, record }: { date: string; record: DayRecord }) {
         )}
       </div>
     </div>
-  );
-}
-
-/* ---------- 케어 기록 바텀시트 ---------- */
-
-function CareSheet({
-  date,
-  record,
-  k,
-  onClose,
-  updateDay,
-}: {
-  date: string;
-  record: DayRecord;
-  k: CareKey | null;
-  onClose: () => void;
-  updateDay: ReturnType<typeof useDiary>['updateDay'];
-}) {
-  const [item, setItem] = useState<CareItem>({ note: '' });
-  const [saving, setSaving] = useState(false);
-  const existing = k ? record.care[k] : undefined;
-
-  useEffect(() => {
-    if (!k) return;
-    setItem(
-      existing ?? {
-        note: '',
-        ...(k === 'poop' ? { status: 'ok' as const } : {}),
-        ...(k === 'molt' ? { level: 1 as const } : {}),
-        ...(k === 'treat' ? { items: [] } : {}),
-      },
-    );
-  }, [k, existing]);
-
-  if (!k)
-    return <BottomSheet open={false} onClose={onClose} title="">{null}</BottomSheet>;
-
-  const set = (patch: Partial<CareItem>) => setItem(it => ({ ...it, ...patch }));
-  const weightInvalid = k === 'weight' && !(item.grams && item.grams > 0);
-
-  const commit = async (remove = false) => {
-    setSaving(true);
-    const ok = await updateDay(date, cur => {
-      const care = { ...cur.care };
-      if (remove) delete care[k];
-      else care[k] = item;
-      return { ...cur, care };
-    });
-    setSaving(false);
-    if (ok) onClose();
-  };
-
-  const Icon = CARE_ICONS[k];
-  return (
-    <BottomSheet open={!!k} onClose={onClose} title={CARE_META[k].label}>
-      <div className="mb-4 flex items-center gap-3 rounded-[20px] p-3" style={{ background: CARE_META[k].bg }}>
-        {Icon({ size: 40 })}
-        <p className="text-[14px] text-ink">{prettyDate(date)} 기록</p>
-      </div>
-
-      {k === 'weight' && (
-        <Field label="몸무게 (0.1g 단위)">
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              min="0"
-              value={item.grams ?? ''}
-              onChange={e => set({ grams: e.target.value === '' ? undefined : Math.round(Number(e.target.value) * 10) / 10 })}
-              placeholder="예: 68.4"
-              className="input flex-1"
-            />
-            <span className="font-round text-[18px] text-mute">g</span>
-          </div>
-        </Field>
-      )}
-
-      {k === 'vet' && (
-        <>
-          <Field label="병원 이름">
-            <input value={item.hospital ?? ''} onChange={e => set({ hospital: e.target.value.slice(0, 60) })} placeholder="예: 초록 동물병원" className="input w-full" />
-          </Field>
-          <Field label="진료비 (원)">
-            <input type="number" inputMode="numeric" value={item.cost ?? ''} onChange={e => set({ cost: e.target.value === '' ? undefined : Number(e.target.value) })} placeholder="예: 35000" className="input w-full" />
-          </Field>
-          <Field label="다음 예약일">
-            <input type="date" value={item.nextVisit ?? ''} onChange={e => set({ nextVisit: e.target.value || undefined })} className="input w-full" />
-          </Field>
-        </>
-      )}
-
-      {k === 'molt' && (
-        <Field label="깃털 빠짐 정도">
-          <div className="flex gap-2">
-            {([1, 2, 3] as const).map(l => (
-              <Chip key={l} on={item.level === l} onClick={() => set({ level: l })}>
-                {['조금', '보통', '많이'][l - 1]}
-              </Chip>
-            ))}
-          </div>
-        </Field>
-      )}
-
-      {k === 'poop' && (
-        <Field label="응가·컨디션">
-          <div className="flex gap-2">
-            <Chip on={item.status === 'ok'} onClick={() => set({ status: 'ok' })}>
-              정상
-            </Chip>
-            <Chip on={item.status === 'warn'} onClick={() => set({ status: 'warn' })} warn>
-              주의
-            </Chip>
-          </div>
-        </Field>
-      )}
-
-      {k === 'treat' && (
-        <Field label="오늘 준 특식">
-          <div className="flex flex-wrap gap-2">
-            {TREATS.map(t => {
-              const on = item.items?.includes(t) ?? false;
-              return (
-                <Chip key={t} on={on} onClick={() => set({ items: on ? item.items!.filter(x => x !== t) : [...(item.items ?? []), t] })}>
-                  {t}
-                </Chip>
-              );
-            })}
-          </div>
-        </Field>
-      )}
-
-      <Field label={k === 'vet' ? '진료 메모' : '메모'}>
-        <textarea
-          value={item.note}
-          onChange={e => set({ note: e.target.value.slice(0, 300) })}
-          rows={3}
-          placeholder={k === 'vet' ? '진료 내용, 처방 약 등' : '짧게 남겨도 좋아요'}
-          className="input w-full resize-none"
-        />
-      </Field>
-
-      <div className="mb-3 mt-5 flex gap-2">
-        {existing && (
-          <button type="button" disabled={saving} onClick={() => commit(true)} className="jelly-soft px-5 py-3">
-            기록 지우기
-          </button>
-        )}
-        <button type="button" disabled={saving || weightInvalid} onClick={() => commit(false)} className="jelly flex-1 py-3 text-[16px]">
-          {saving ? '붙이는 중...' : existing ? '수정하기' : '스티커 붙이기'}
-        </button>
-      </div>
-    </BottomSheet>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="mb-3.5 block">
-      <span className="mb-1.5 block px-1 font-round text-[13px] text-mute">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Chip({ on, onClick, children, warn }: { on: boolean; onClick: () => void; children: ReactNode; warn?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-full border-[1.5px] px-4 py-2 font-round text-[14px] transition ${
-        on ? (warn ? 'border-[#F0A04B] bg-[#FFF0DC] text-[#B5651D]' : 'border-pink bg-blush text-pink-deep') : 'border-line bg-white text-mute'
-      }`}
-    >
-      {children}
-    </button>
   );
 }
 

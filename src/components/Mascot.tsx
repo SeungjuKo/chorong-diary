@@ -1,8 +1,7 @@
 import { AnimatePresence, animate, motion, useMotionValue } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mascotBus, perchRegistry } from '../state/bus';
-import { useDiary } from '../state/diary';
-import { chorongLines } from '../lib/care';
+import { RANDOM_LINES } from '../lib/care';
 import { ChorongFlySvg, ChorongIdleSvg } from './ChorongSvg';
 import { FeatherIcon, HeartIcon } from './icons';
 import { useMascotSprites } from './useMascotSprites';
@@ -29,7 +28,6 @@ let pid = 0;
 
 /** 화면 속 카드(횃대)를 옮겨 다니는 초롱이. layer 는 스크롤 콘텐츠 안의 relative 박스를 가득 채운다 */
 export function Mascot({ perchId }: { perchId: string }) {
-  const { summary, settings } = useDiary();
   const sprites = useMascotSprites();
   const layerRef = useRef<HTMLDivElement>(null);
   const x = useMotionValue(-200);
@@ -216,14 +214,14 @@ export function Mascot({ perchId }: { perchId: string }) {
         spawn({ x: x.get() + W / 2 + (Math.random() - 0.5) * 30, y: y.get() + 10, kind: 'heart', drift: (Math.random() - 0.5) * 30, rise: true });
       }, i * 90);
     }
-    const lines = chorongLines(summary, settings);
+    const lines = RANDOM_LINES;
     // 케어 상태 대사를 조금 더 자주 보여 준다
     const careLines = lines.slice(7);
     let line = careLines.length && Math.random() < 0.5 ? careLines[Math.floor(Math.random() * careLines.length)] : lines[Math.floor(Math.random() * lines.length)];
     if (line === lastLine.current) line = lines[(lines.indexOf(line) + 1) % lines.length];
     lastLine.current = line;
     say(line);
-  }, [hopY, say, settings, spawn, summary, x, y]);
+  }, [hopY, say, spawn, x, y]);
 
   const onTap = () => {
     if (flying.current) return;
