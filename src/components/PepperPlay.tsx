@@ -70,12 +70,14 @@ export function PepperPanel() {
         <PepperLayer inline />
       </div>}
       <p className="mt-3 text-[13px] leading-relaxed text-mute">간식을 눌러 집고 후추 코앞으로 끌어 보세요. 다시 누르면 내려놓아요. 후추도 끌어서 옮길 수 있어요.</p>
+      <p className="mt-2 text-[13px] leading-relaxed text-mute">달력에서 ‘간식 집어서 들기’를 누르고 손을 끌어 보세요. 작은 후추는 폴짝폴짝 뛰고 큰 후추는 걸어서 따라와요.</p>
     </>}
   </section>;
 }
 
 export function PepperLayer({ inline = false }: { inline?: boolean }) {
   const { play, fail, calendar, cue, signal } = useContext(Context);
+  const lifting = cue?.kind === 'lift';
   const controls = calendar && !inline && (play.big || play.small);
   if (!play.big && !play.small && !play.snacks) return null;
   return <div data-pepper className={'pointer-events-none absolute inset-x-0 z-[35] ' + (inline ? 'inset-y-0' : 'top-[72px] bottom-[136px]')}>
@@ -93,7 +95,10 @@ export function PepperLayer({ inline = false }: { inline?: boolean }) {
           <path d="M2 7Q2 3 6 3Q9 3 10 6Q11 3 14 3Q18 3 18 7Q18 11 10 17Q2 11 2 7Z" fill="#ffe1b8" stroke="#fff7ef" strokeWidth="1.5"/>
         </svg>간식 주기
       </button>
-      <button type="button" className="jelly-soft" onClick={() => signal({kind:'lift'})}>간식 집어서 들기</button>
+      <button type="button" className="jelly-soft" aria-pressed={lifting}
+        onClick={() => signal(lifting ? null : {kind:'lift'})}>
+        {lifting ? '간식 내려놓기' : '간식 집어서 들기'}
+      </button>
       <SnacksButton compact />
     </div> : !inline && <div className="absolute -bottom-11 left-1/2 -translate-x-1/2 whitespace-nowrap"><SnacksButton /></div>}
   </div>;

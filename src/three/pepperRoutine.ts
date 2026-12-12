@@ -31,8 +31,8 @@ export function makeRoutine(scene: THREE.Scene, reduced: boolean) {
     time = (now-start)/1000;
     if (cue.kind === 'walk') return time >= (play.big && !reduced ? 4 : 2.15);
     if (cue.kind === 'lift') {
-      target = play.small ? 1 : 0;
-      return time >= 3.55;
+      target = 1;
+      return false;
     }
     const serving = Math.floor(time/servingSeconds);
     if (serving >= Number(play.big) + Number(play.small)) return true;
@@ -59,7 +59,7 @@ export function makeRoutine(scene: THREE.Scene, reduced: boolean) {
     if (index !== target) return {};
     side = x < width/2 ? 1 : -1;
     if (cue?.kind === 'lift') {
-      const beat = THREE.MathUtils.clamp((time-.35)/.72,0,4);
+      const beat = Math.max(0,(time-.2)/.72);
       const u = beat % 1;
       const jump = index === 1 && !reduced ? 4*u*(1-u) : 0;
       return { jump, chew: jump*.8 };
@@ -71,19 +71,8 @@ export function makeRoutine(scene: THREE.Scene, reduced: boolean) {
     return { side, chew, rub, wave };
   }
 
-  function place(index: number, pup: Pup, width: number, height: number) {
-    if (index !== target) return;
-    if (cue?.kind === 'lift') {
-      const rise = ease(time,0,.35)*(1-ease(time,3.25,3.55));
-      const x = THREE.MathUtils.clamp(pup.root.position.x+side*50, 22, width-22);
-      const y = Math.min(height-36,pup.root.position.y+105+65*rise);
-      fingers.visible = biscuit.visible = true;
-      fingers.position.set(x,y,200);
-      fingers.scale.set(side*1.35,1.35,1.35).multiplyScalar(rise);
-      biscuit.position.copy(fingers.position);
-      biscuit.scale.setScalar(1.35*rise);
-      return;
-    }
+  function place(index: number, pup: Pup) {
+    if (cue?.kind !== 'feed' || index !== target) return;
     if (phase < 1.43) {
       pup.mouth.getWorldPosition(contact);
       const arriving = ease(phase,0,.48);
