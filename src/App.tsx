@@ -1,3 +1,4 @@
+import { PlayProvider, PepperLayer } from './components/PepperPlay';
 import { AnimatePresence, motion } from 'framer-motion';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Header } from './components/Header';
@@ -54,7 +55,7 @@ export default function App() {
         ) : gate !== 'open' ? (
           <LockScreen />
         ) : (
-          <>
+          <PlayProvider>
             <div ref={scrollRef} className="no-scrollbar relative flex-1 overflow-y-auto overflow-x-hidden">
               <Header />
               <main className="relative px-5 pb-36 pt-2">
@@ -79,8 +80,9 @@ export default function App() {
                 <Parrot3D perchId={perch} onFail={() => setFailed3d(true)} />
               </Suspense>
             )}
+            {tab !== 'settings' && <PepperLayer />}
             <TabBar tab={tab} onChange={changeTab} />
-          </>
+          </PlayProvider>
         )}
         <Toast message={toast} />
       </div>

@@ -1,3 +1,4 @@
+import { useSnacks } from './PepperPlay';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { RANDOM_LINES } from '../lib/care';
@@ -12,6 +13,7 @@ let hid = 0;
 
 /** 앱 화면 위 투명 캔버스에 그리는 3D 초롱이. 포인터는 초롱이를 만질 때만 가로챈다 */
 export default function Parrot3D({ perchId, onFail }: { perchId: string; onFail: () => void }) {
+  const snacks = useSnacks();
   const boxRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
   const ctrl = useRef<ParrotController | null>(null);
@@ -75,7 +77,8 @@ export default function Parrot3D({ perchId, onFail }: { perchId: string; onFail:
 
   useEffect(() => {
     ctrl.current?.setPerch(perchId);
-  }, [perchId]);
+    ctrl.current?.showPalm(!snacks);
+  }, [perchId, snacks]);
 
   return (
     <div ref={boxRef} className="pointer-events-none absolute inset-0 z-30 overflow-hidden">

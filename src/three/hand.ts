@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Cross-sections from wrist to fingertips, in the palm's local coordinates.
 type Ring = [x: number, y: number, z: number, widthRadius: number, depthRadius: number];
 
-function sculpt(sections: Ring[], cup = 0, ribs = 0) {
+export function sculpt(sections: Ring[], cup = 0, ribs = 0) {
   const center = new THREE.CatmullRomCurve3(sections.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
   const radius = new THREE.CatmullRomCurve3(sections.map(([, , , w, d]) => new THREE.Vector3(w, d, 0)));
   const rows = sections.length * 4;

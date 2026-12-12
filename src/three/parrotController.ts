@@ -186,6 +186,11 @@ export class ParrotController {
     this.camera.updateProjectionMatrix();
   }
 
+  showPalm(enabled: boolean) {
+    this.hand.visible = enabled && this.perchId !== 'settings';
+    if (!this.hand.visible) this.cuddle = 0;
+  }
+
   setPerch(id: string) {
     if (id === this.perchId) return;
     this.perchId = id;
@@ -620,7 +625,7 @@ export class ParrotController {
     if (!this.model || this.gesture || !e.isPrimary || e.button !== 0) return;
     if (this.container.style.visibility === 'hidden' || document.querySelector('[role="dialog"]')) return;
     this.swallowClick = false;
-    if ((e.target as Element)?.closest('[role="dialog"],dialog, input,textarea,select,[aria-modal="true"]')) return;
+    if ((e.target as Element)?.closest('[role="dialog"],dialog, [data-pepper], input,textarea,select,[aria-modal="true"]')) return;
     const rect = this.container.getBoundingClientRect();
     this.raycaster.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / this.w * 2 - 1,
       1 - (e.clientY - rect.top) / this.h * 2), this.camera);

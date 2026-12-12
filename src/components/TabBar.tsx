@@ -5,7 +5,7 @@ import { AlbumIcon, CalendarIcon, KeyIcon } from './icons';
 const TABS: { key: TabKey; label: string; Icon: typeof CalendarIcon }[] = [
   { key: 'calendar', label: '달력', Icon: CalendarIcon },
   { key: 'gallery', label: '사진첩', Icon: AlbumIcon },
-  { key: 'settings', label: '잠금·백업', Icon: KeyIcon },
+  { key: 'settings', label: '설정', Icon: KeyIcon },
 ];
 
 export function TabBar({ tab, onChange }: { tab: TabKey; onChange: (t: TabKey) => void }) {

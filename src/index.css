@@ -197,3 +197,16 @@ button {
 main:has(.settings-tab) {
   padding-bottom: 1.5rem;
 }
+
+.app-frame:has([role="dialog"]) [data-pepper] {
+  visibility: hidden;
+}
+
+/* Let the same drag continue from the sleeve or the biscuit. */
+[data-play-item][aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 var(--grip-offset);
+  width: 74px;
+  border-radius: 22px;
+}
