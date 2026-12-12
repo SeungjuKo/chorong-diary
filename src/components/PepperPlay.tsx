@@ -1,9 +1,10 @@
-import { Component, createContext, lazy, Suspense, useContext, useState, type ReactNode } from 'react';
+import { Component, createContext, lazy, Suspense, useEffect, useContext, useState, type ReactNode } from 'react';
 
 const Playground = lazy(() => import('./Playground'));
 export type Play = { big: boolean; small: boolean; snacks: boolean };
 const empty: Play = { big: false, small: false, snacks: false };
-const Context = createContext({ play: empty, toggle: (_: keyof Play) => {}, unavailable: false, fail: () => {} });
+export type Cue = { kind: 'walk' | 'feed' | 'lift' };
+const Context = createContext({ play: empty, calendar: false, cue: null as Cue | null, signal: (_: Cue | null) => {}, toggle: (_: keyof Play) => {}, unavailable: false, fail: () => {} });
 
 // A failed lazy chunk must leave the diary and its unsaved text mounted.
 class PlayBoundary extends Component<{ children: ReactNode; onFail: () => void }> {
@@ -13,16 +14,22 @@ class PlayBoundary extends Component<{ children: ReactNode; onFail: () => void }
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export function useSnacks() { return useContext(Context).play.snacks; }
+export function useSnacks() {
+  const { play, cue } = useContext(Context);
+  return play.snacks || cue?.kind === 'feed' || cue?.kind === 'lift';
+}
 
-export function PlayProvider({ children }: { children: ReactNode }) {
+export function PlayProvider({ children, calendar }: { children: ReactNode; calendar: boolean }) {
+  const [cue, signal] = useState<Cue | null>(null);
+  useEffect(() => { if (!calendar) signal(null); }, [calendar]);
   const [play, setPlay] = useState(empty);
   const [unavailable, setUnavailable] = useState(false);
   function toggle(key: keyof Play) {
+    signal(null);
     setPlay(old => ({ ...old, [key]: !old[key] }));
   }
-  function fail() { setUnavailable(true); setPlay(empty); }
-  return <Context.Provider value={{ play, toggle, unavailable, fail }}>{children}</Context.Provider>;
+  function fail() { signal(null); setUnavailable(true); setPlay(empty); }
+  return <Context.Provider value={{ play, calendar, cue, signal, toggle, unavailable, fail }}>{children}</Context.Provider>;
 }
 
 function Paw() {
@@ -34,14 +41,15 @@ function Paw() {
   </svg>;
 }
 
-function SnacksButton() {
+function SnacksButton({ compact = false }) {
   const { play, toggle } = useContext(Context);
-  return <button type="button" className="jelly pointer-events-auto inline-flex min-h-10 items-center justify-center gap-1.5 px-4 text-[14px]"
+  const label = play.snacks ? '간식 정리' : '간식 꺼내기';
+  return <button type="button" title={label} aria-label={label} className="jelly pointer-events-auto inline-flex min-h-10 items-center justify-center gap-1.5 px-4 text-[14px]"
     aria-pressed={play.snacks} onClick={() => toggle('snacks')}>
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
       <path transform="rotate(-25 12 12)" fill="#ffe7ad" stroke="#915036" strokeWidth="1.5" d="M6 9C4 4 0 8 2 12C0 16 5 20 6 15H18C19 20 24 16 22 12C24 8 19 4 18 9Z"/>
     </svg>
-    {play.snacks ? '간식 정리' : '간식 꺼내기'}
+    {!compact && label}
   </button>;
 }
 
@@ -67,14 +75,26 @@ export function PepperPanel() {
 }
 
 export function PepperLayer({ inline = false }: { inline?: boolean }) {
-  const { play, fail } = useContext(Context);
+  const { play, fail, calendar, cue, signal } = useContext(Context);
+  const controls = calendar && !inline && (play.big || play.small);
   if (!play.big && !play.small && !play.snacks) return null;
   return <div data-pepper className={'pointer-events-none absolute inset-x-0 z-[35] ' + (inline ? 'inset-y-0' : 'top-[72px] bottom-[136px]')}>
     <PlayBoundary onFail={fail}>
     <Suspense fallback={<span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white px-3 py-1 text-sm">준비 중…</span>}>
-      <Playground play={play} onFail={fail} />
+      <Playground play={play} onFail={fail} cue={controls ? cue : null} signal={signal} />
     </Suspense>
     </PlayBoundary>
-    {!inline && <div className="absolute -bottom-11 left-1/2 -translate-x-1/2 whitespace-nowrap"><SnacksButton /></div>}
+    {controls ? <div className="pepper-actions absolute -bottom-11 inset-x-0 flex items-center justify-center gap-1.5 whitespace-nowrap">
+      <button type="button" className="walk-bubble jelly-soft" onClick={() => signal({kind:'walk'})}>
+        <Paw />산책갈까?
+      </button>
+      <button type="button" className="jelly" onClick={() => signal({kind:'feed'})}>
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden>
+          <path d="M2 7Q2 3 6 3Q9 3 10 6Q11 3 14 3Q18 3 18 7Q18 11 10 17Q2 11 2 7Z" fill="#ffe1b8" stroke="#fff7ef" strokeWidth="1.5"/>
+        </svg>간식 주기
+      </button>
+      <button type="button" className="jelly-soft" onClick={() => signal({kind:'lift'})}>간식 집어서 들기</button>
+      <SnacksButton compact />
+    </div> : !inline && <div className="absolute -bottom-11 left-1/2 -translate-x-1/2 whitespace-nowrap"><SnacksButton /></div>}
   </div>;
 }

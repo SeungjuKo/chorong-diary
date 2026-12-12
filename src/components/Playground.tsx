@@ -2,15 +2,18 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { makePepper } from '../three/pepper';
 import { makePinch, makeSnack } from '../three/snacks';
-import type { Play } from './PepperPlay';
+import { makeRoutine } from '../three/pepperRoutine';
+import type { Play, Cue } from './PepperPlay';
 
 const labels = ['큰 후추', '작은 후추', '뼈다귀 쿠키', '하트 쿠키', '닭다리'];
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(x, max));
 
-export default function Playground({ play, onFail }: { play: Play; onFail: () => void }) {
+export default function Playground({ play, onFail, cue, signal }: {
+  play: Play; onFail: () => void; cue: Cue | null; signal: (value: Cue | null) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
-  const current = useRef(play);
-  current.current = play;
+  const current = useRef({ play, cue });
+  current.current = { play, cue };
   useEffect(() => {
     const el = host.current!;
     let renderer: THREE.WebGLRenderer;
@@ -43,6 +46,7 @@ export default function Playground({ play, onFail }: { play: Play; onFail: () =>
     let w = 0, h = 0, held: Item | null = null;
     let drag: { item:Item; id:number; x:number; y:number; startX:number; startY:number; drop:boolean } | null = null;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const routine = makeRoutine(scene, reduced);
     function move(p:Item,x:number,y:number) {
       p.x = clamp(x, p.width/2, w-p.width/2);
       p.y = clamp(y, p.height/2+3, h-p.height/2-5);
@@ -72,6 +76,7 @@ export default function Playground({ play, onFail }: { play: Play; onFail: () =>
       const b = p.button;
       b.addEventListener('pointerdown', e => {
         if (drag || e.button !== 0) return;
+        if (current.current.cue) signal(null);
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
         drag = {item:p,id:e.pointerId,x:e.clientX,y:e.clientY,startX:p.x,startY:p.y,drop:held===p};
@@ -95,6 +100,7 @@ export default function Playground({ play, onFail }: { play: Play; onFail: () =>
         if (e.detail===0 && p.i>=2) select(held===p ? null : p);
       },opts);
       b.addEventListener('keydown', e => {
+        if (current.current.cue) signal(null);
         if (e.key==='Escape' || (p.i<2 && e.key.startsWith('Arrow'))) select(null);
         if (!e.key.startsWith('Arrow')) return;
         e.preventDefault();
@@ -103,13 +109,16 @@ export default function Playground({ play, onFail }: { play: Play; onFail: () =>
       },opts);
     }
 
+    const whine = el.querySelector<HTMLElement>('.pepper-whine')!;
     const pups = items.slice(0,2);
     let last = performance.now();
     renderer.setAnimationLoop(now => {
       const dt = clamp((now-last)/1000,0,.06);
       last = now;
-      const state = current.current;
-      if (!state.snacks && held) select(null);
+      const { play: state, cue: action } = current.current;
+      whine.hidden = action?.kind !== 'lift' || !state.small;
+      if (routine.update(action, state, now)) signal(null);
+      if ((!state.snacks || action) && held) select(null);
       for (const p of pups) {
         if (held && p.active && drag?.item!==p && Math.hypot(held.x-p.x,held.y-p.y+p.height*.21)<155) p.following=true;
       }
@@ -118,14 +127,20 @@ export default function Playground({ play, onFail }: { play: Play; onFail: () =>
         const { i,root,button:b,height,width } = p;
         const active = i===0 ? state.big : i===1 ? state.small : state.snacks;
         if (active!==p.active) {
-          p.active = root.visible = active;
-          b.hidden = !active;
+          p.active = active;
           p.age=0; p.following=false; p.speed=0;
           if (drag?.item===p) drag=null;
           if (i<2) move(p,w*(i === 0 ? .28 : .72), h-height/2-15);
           else move(p,w/2+(i-3)*Math.min(76,w*.26), Math.max(52,h-210));
         }
-        if (!active) continue;
+        // Pause loose treats during cues without resetting their drag positions.
+        const visible = active && (i < 2 || !action);
+        if (visible !== root.visible) {
+          root.visible = visible;
+          b.hidden = !visible;
+          if (!visible && drag?.item === p) drag = null;
+        }
+        if (!visible) continue;
         p.age += dt;
         const pop = reduced ? 1 : 1-Math.exp(-9*p.age)*Math.cos(13*p.age);
         if (i<2) {
@@ -147,11 +162,25 @@ export default function Playground({ play, onFail }: { play: Play; onFail: () =>
             }
           }
           p.speed+=(speed-p.speed)*(1-Math.exp(-14*dt));
-          const yaw=held && p.following ? clamp((held.x-p.x)/85,-.95,.95) : i === 0 ? .24 : -.24;
-          root.rotation.y+=(yaw-root.rotation.y)*(1-Math.exp(-8*dt));
+          const yaw=action ? 0 : held && p.following ? clamp((held.x-p.x)/85,-.95,.95) : i === 0 ? .24 : -.24;
+          const spin = i === 0 ? routine.spin() : 0;
+          const turning = spin > 0 && spin < 6*Math.PI;
+          root.rotation.y = turning ? spin : THREE.MathUtils.lerp(
+            THREE.MathUtils.euclideanModulo(root.rotation.y+Math.PI,2*Math.PI)-Math.PI,
+            yaw,1-Math.exp(-8*dt));
           root.scale.setScalar(height/100*pop);
-          dogs[i].animate(reduced?0:now/1000,reduced?0:p.speed,p.following);
+          const pose = routine.pose(i,p.x,w);
+          dogs[i].animate(reduced ? 0 : now/1000, reduced ? 0 : turning ? .85 : p.speed, p.following || turning, pose);
           root.position.set(p.x,h-p.y-height/2,0);
+          if (action?.kind === 'lift' && (state.small ? i===1 : i===0)) {
+            root.position.y = Math.min(root.position.y,Math.max(0,h-215));
+            if (!whine.hidden) {
+              const x = clamp(p.x+(p.x<w/2?-12:12),38,w-38);
+              const y = Math.max(3,h-root.position.y-height-40-(pose.jump ?? 0)*42);
+              whine.style.transform = 'translate('+x+'px,'+y+'px) translateX(-50%)';
+            }
+          }
+          routine.place(i,dogs[i],w,h);
         } else {
           root.scale.setScalar(pop*(held===p?1.15:1));
           root.position.set(p.x,h-p.y,held===p?240:120);
@@ -180,6 +209,7 @@ export default function Playground({ play, onFail }: { play: Play; onFail: () =>
     };
   },[]);
   return <div ref={host} className="pointer-events-none absolute inset-0">
+    <span className="pepper-whine font-round" role="status" hidden>낑낑…</span>
     {labels.map((name,i)=><button key={name} type="button" data-play-item aria-label={name} hidden
       className="pointer-events-auto absolute left-0 top-0 touch-none cursor-grab rounded-full active:cursor-grabbing focus-visible:outline-pink"
       style={{clipPath:i<2?'ellipse(49% 50%)':undefined}} />)}

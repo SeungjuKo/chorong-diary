@@ -4,6 +4,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const V = THREE.Vector3;
 type Point = [number, number, number];
 
+type PepperPose = {
+  jump?: number;
+  tilt?: number;
+  chew?: number;
+  rub?: number;
+  side?: number;
+  wave?: number;
+};
+
 export function makePepper(big: boolean) {
   const root = new THREE.Group();
   function joint(parent: THREE.Group, x = 0, y = 0, z = 0) {
@@ -167,7 +176,6 @@ export function makePepper(big: boolean) {
     ball(ivory, s * 10, -7, depth - 5.6, big ? 7.3 : 9, 6, 5.5);
     ball(muzzle, s * 3.5, -6.6, depth + 1.2, 5.8, 5, 5.1);
   }
-  ball(muzzle, 0, -10.2, depth, 6.4, 3.7, 4.4);
   for (const s of [-1,1]) {
     line(0x422b2a, .55, [[0,-5,depth+6], [0,-8,depth+5.7],
       [s*2,-9,depth+5.7], [s*4.5,-8.4,depth+6]]);
@@ -187,22 +195,49 @@ export function makePepper(big: boolean) {
     finish(eye, gloss);
   }
 
-  function animate(time: number, walk: number, excited: boolean) {
+  const mouth = joint(head, 0, -9, depth + 6.5);
+  const cheek = joint(head);
+  const jaw = joint(head, 0, -8.8, depth - 7);
+  ball(muzzle, 0, -1.4, 7, 6.4, 3.7, 4.4);
+  finish(jaw);
+  const opening = joint(head, 0, -8.7, depth + 5.7);
+  ball(0x44212a, 0, -2.2, 0, 4.3, 2.8, 1.25);
+  finish(opening);
+  const tongue = joint(jaw, 0, 1, 14);
+  ball(0xed8295, 0, 0, 0, 2.95, 1.65, 1.38);
+  finish(tongue);
+
+  function animate(time: number, walk: number, excited: boolean, pose: PepperPose = {}) {
+    const {jump = 0, tilt = 0, chew = 0, rub = 0, side = 1, wave = 0} = pose;
+    const {lerp} = THREE.MathUtils;
     const t = time + (big ? 0 : 1.2);
     const pace = t * (big ? 10 : 11);
-    body.position.y = walk * 1.8 * Math.sin(pace) ** 2;
+    body.position.y = jump * 42 + walk * 1.8 * Math.sin(pace) ** 2;
     for (const leg of legs) {
-      leg.joint.rotation.x = leg.sign * .44 * walk * Math.sin(pace);
+      const front = leg.joint.position.z > 0;
+      leg.joint.rotation.z = front ? leg.sign * jump * 1.68 : 0;
+      leg.joint.rotation.x = (front ? -.45 : .42) * jump + leg.sign * .44 * walk * Math.sin(pace);
       leg.joint.position.y = hip + Math.max(0, -leg.sign * Math.cos(pace)) * 3.5 * walk;
     }
     tail.rotation.y = Math.sin(t * (excited ? 16 : 7)) * (excited ? .83 : .51);
     tail.rotation.z = .28 * Math.cos(t * 7);
-    head.rotation.z = .09 * Math.sin(t * 1.7) + (excited ? .24 : 0) * (big ? -1 : 1);
-    head.rotation.x = -.08 + .035 * Math.sin(t * 3) + walk * .05 * Math.cos(2 * pace);
-    head.rotation.y = .12 * Math.sin(t * 1.23);
+    const idleRoll = .09 * Math.sin(t * 1.7) + (excited ? .24 : 0) * (big ? -1 : 1);
+    const idlePitch = -.08 + .035 * Math.sin(t * 3) + walk * .05 * Math.cos(2 * pace);
+    head.rotation.z = lerp(lerp(idleRoll, -.48, tilt), -side * (.24 + .08 * wave), rub);
+    head.rotation.x = lerp(idlePitch, -.18 + .07 * wave, rub) + .095 * chew - .24 * jump;
+    head.rotation.y = lerp(.12 * Math.sin(t * 1.23), side * .15, rub);
+    head.position.x = side * (5 + 1.4 * wave) * rub;
+    cheek.position.set(side * radius * .74, -6, depth * .68);
+
+    jaw.rotation.x = .39 * chew;
+    opening.visible = tongue.visible = chew > .01;
+    opening.scale.y = chew;
+    tongue.scale.set(chew, chew, chew);
+    mouth.position.y = -9 - 2.25 * chew;
+
     const blink = Math.min(1, .06 + Math.abs((t % 3.73) - 2) * 12);
-    for (const eye of eyes) eye.scale.y = blink;
+    for (const eye of eyes) eye.scale.y = lerp(blink, .06, rub);
   }
   animate(0, 0, false);
-  return {root, animate};
+  return {root, animate, mouth, cheek};
 }

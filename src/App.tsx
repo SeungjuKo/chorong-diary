@@ -55,7 +55,7 @@ export default function App() {
         ) : gate !== 'open' ? (
           <LockScreen />
         ) : (
-          <PlayProvider>
+          <PlayProvider calendar={tab === 'calendar'}>
             <div ref={scrollRef} className="no-scrollbar relative flex-1 overflow-y-auto overflow-x-hidden">
               <Header />
               <main className="relative px-5 pb-36 pt-2">
