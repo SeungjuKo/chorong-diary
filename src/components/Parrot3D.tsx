@@ -6,7 +6,7 @@ import { mascotBus, perchRegistry } from '../state/bus';
 import { ParrotController, type LineKind } from '../three/parrotController';
 import { HeartIcon } from './icons';
 
-const PET_LINES = ['거기... 거기 좋아...', '조금만 더 긁어 줘', '스르르... 졸려', '언니 손 따뜻해'];
+const PET_LINES = ['거기... 거기 좋아...', '조금만 더 긁어 줘', '스르르... 졸려', '엄마 나랑 같이 놀아줘서 고마워.', '엄마 볼따구 한번만 만져봐도 돼?', '지우 엄마 손 따뜻해'];
 const ANGRY_LINES = ['꺅! 물 거야!', '거긴 싫다고!', '그만 콕콕해!', '캬악!'];
 
 let hid = 0;
@@ -45,7 +45,10 @@ export default function Parrot3D({ perchId, onFail }: { perchId: string; onFail:
         setHearts(list => [...list.slice(-12), ...Array.from({ length: n }, () => ({ id: ++hid, x, y, dx: (Math.random() - 0.5) * 50 }))]),
       anchor: (x, y) => {
         const el = anchorRef.current;
-        if (el) el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+        if (!el) return;
+        const width = boxRef.current!.clientWidth;
+        const left = Math.min(width - 210, Math.max(10, x - 170));
+        el.style.transform = `translate(${left}px, ${Math.max(86, y - 14)}px)`;
       },
       fail: err => {
         console.warn('[3D] 3D 초롱이를 띄우지 못해 2D 초롱이로 바꿉니다.', err);
@@ -101,7 +104,7 @@ export default function Parrot3D({ perchId, onFail }: { perchId: string; onFail:
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.8 }}
               transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-              className="absolute bottom-2 right-[-28px] w-max max-w-[200px] origin-bottom-right rounded-[20px] border-[1.5px] border-line bg-white px-3.5 py-2 text-[13px] leading-snug text-ink shadow-soft"
+              className="absolute bottom-2 left-0 w-max max-w-[200px] origin-bottom-right rounded-[20px] border-[1.5px] border-line bg-white px-3.5 py-2 text-[13px] leading-snug text-ink shadow-soft"
               style={{ fontFamily: 'var(--font-round)' }}
             >
               {bubble}

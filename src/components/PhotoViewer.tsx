@@ -37,7 +37,7 @@ export function PhotoViewer({ photos, index, onClose }: { photos: Photo[]; index
   return (
     <AnimatePresence>
       {photo && (
-        <motion.div className="fixed inset-0 z-[60] flex justify-center bg-[#3a2630]/90" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div role="dialog" aria-label="사진 크게 보기" aria-modal="true" className="fixed inset-0 z-[60] flex justify-center bg-[#3a2630]/90" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="pt-safe pb-safe relative flex w-full max-w-[430px] flex-col">
             <div className="flex items-center justify-between px-4 py-2 text-white">
               <span className="font-round text-[15px]">

@@ -187,3 +187,13 @@ button {
   border-color: var(--color-pink);
   box-shadow: 0 0 0 3px rgba(255, 107, 158, 0.15);
 }
+
+/* 설정을 스크롤할 때 하단 탐색 막대가 백업·복원 버튼을 가리지 않도록 한다. */
+.app-frame:has(.settings-tab) > nav {
+  position: relative;
+  flex-shrink: 0;
+}
+
+main:has(.settings-tab) {
+  padding-bottom: 1.5rem;
+}

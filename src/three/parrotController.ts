@@ -1,3 +1,4 @@
+import { makeHand } from './hand';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -46,7 +47,7 @@ interface Flight {
   homeAtStart: THREE.Vector2;
   after: ParrotState;
 }
-type Region = 'pet' | 'dislike';
+type Region = 'pet' | 'dislike' | 'hand';
 interface Gesture { id: number; x0: number; y0: number; t0: number; lx: number; ly: number; lt: number; moved: number; region: Region; speeds: number[] }
 
 /**
@@ -99,6 +100,13 @@ export class ParrotController {
   private heartT = 0;
 
   // 입력
+  private hand = makeHand();
+  private tip = new THREE.Vector2(42, 0);
+  private manual = false;
+  private dragging = false;
+  private origin = new THREE.Vector2();
+  private cuddle = 0;
+  private contactSide = 1;
   private gesture: Gesture | null = null;
   private swallowClick = false;
   private taps: number[] = [];
@@ -133,7 +141,7 @@ export class ParrotController {
     key.position.set(300, 600, 700);
     const rim = new THREE.DirectionalLight(0xffd3e4, 2.4);
     rim.position.set(-400, 350, -700);
-    this.scene.add(key, rim, this.bird);
+    this.scene.add(key, rim, this.bird, this.hand);
     this.camera.position.set(0, 0, CAM_DIST);
 
     this.resize();
@@ -170,6 +178,8 @@ export class ParrotController {
     const r = this.container.getBoundingClientRect();
     this.w = Math.max(1, r.width);
     this.h = Math.max(1, r.height);
+    this.tip.set(clamp(this.tip.x, 25, this.w - 40), clamp(this.tip.y || this.h - 166, 24, this.h - 147));
+    if (this.manual) this.moveBird(this.pos.x, this.pos.y);
     this.renderer.setSize(this.w, this.h, false);
     this.camera.aspect = this.w / this.h;
     this.camera.fov = (2 * Math.atan(this.h / 2 / CAM_DIST) * 180) / Math.PI; // z=0 평면에서 1단위 = 1px
@@ -179,8 +189,15 @@ export class ParrotController {
   setPerch(id: string) {
     if (id === this.perchId) return;
     this.perchId = id;
+    this.hand.visible = id !== 'settings';
+    if (id === 'settings') {
+      this.flight = null;
+      this.setState('PERCHED');
+    }
+    this.manual = false;
+    this.cuddle = 0;
     this.useBottom = false;
-    if (this.placed && this.state !== 'FLYING') this.startFlight([], 'PERCHED');
+    if (id !== 'settings' && this.placed && this.state !== 'FLYING') this.startFlight([], 'PERCHED');
   }
 
   /* ---------------- 횃대 ---------------- */
@@ -202,7 +219,9 @@ export class ParrotController {
   /* ---------------- 비행 ---------------- */
   /** 현재 위치 → (경유점) → 횃대. 3D 캐트멀-롬(베지어 계열) 곡선 */
   startFlight(via: THREE.Vector3[], after: ParrotState = 'PERCHED') {
-    if (!this.model) return;
+    if (!this.model || this.dragging || this.perchId === 'settings') return;
+    this.manual = false;
+    this.cuddle = 0;
     const dest2 = this.home();
     const start = this.pos.clone();
     const dest = new THREE.Vector3(dest2.x, dest2.y, 0);
@@ -357,7 +376,7 @@ export class ParrotController {
           if (r < 0.6) this.hooks.say(this.hooks.line('random'));
           this.nextAct = this.time + rand(10, 22);
         }
-        if (!this.reduced && !document.hidden && this.idleFor > this.autoFlyAfter) {
+        if (!this.reduced && !this.gesture && this.perchId !== 'settings' && !document.hidden && this.idleFor > this.autoFlyAfter) {
           this.autoFlyAfter = rand(40, 80);
           this.loopFlight();
         }
@@ -408,8 +427,14 @@ export class ParrotController {
     this.time += dt;
     this.stateT += dt;
 
+    this.hand.position.set(this.tip.x - this.w / 2, this.h / 2 - this.tip.y, 0);
+    if (this.dragging && this.gesture?.region === 'hand' && !this.cuddle && this.state !== 'HAPPY_PETTING') {
+      this.approachHand();
+    }
     if (this.state === 'FLYING' && this.flight) this.updateFlight(dt);
-    else this.followPerch(dt);
+    else if (!this.manual) this.followPerch(dt);
+    if (this.cuddle > 0) this.nuzzle(dt);
+    else this.hand.rotation.z = 0.16;
     this.updateState(dt);
 
     // 값 부드럽게 따라가기 (상태마다 반응 속도 다르게)
@@ -437,11 +462,17 @@ export class ParrotController {
     this.place();
     const h = this.headScreen();
     this.hooks.anchor(h.x, h.y);
+    const hide = this.perchId === 'settings' && (!this.hooks.perch('settings') || h.y < 65);
+    this.container.style.visibility = hide ? 'hidden' : '';
     this.renderer.render(this.scene, this.camera);
   };
 
   private followPerch(dt: number) {
     const { p, visible } = this.perchPoint();
+    if (this.perchId === 'settings') {
+      this.pos.set(p.x, p.y, 0);
+      return;
+    }
     // 횃대가 화면 밖으로 나가면 화면 아래쪽 횃대로, 다시 보이면 돌아간다
     if (visible) { this.visibleFor += dt; this.hiddenFor = 0; } else { this.hiddenFor += dt; this.visibleFor = 0; }
     const calm = this.state === 'IDLE' || this.state === 'PERCHED';
@@ -540,9 +571,55 @@ export class ParrotController {
     return 'pet';
   }
 
+  private moveBird(x: number, y: number) {
+    this.pos.set(clamp(x, 37, this.w - 37), clamp(y, 86, this.h - 90), 0);
+  }
+
+  private approachHand() {
+    const head = this.headScreen();
+    const dx = this.tip.x - head.x;
+    const dy = this.tip.y - head.y;
+    if (!this.hand.visible || Math.hypot(dx, dy - 6) > 100) return;
+    this.contactSide = this.tip.x < 57 ? -1 : this.tip.x > this.w - 57 ? 1 : Math.sign(dx) || 1;
+    this.manual = true;
+    this.flight = null;
+    this.cuddle = 3;
+    this.setState('HAPPY_PETTING');
+  }
+
+  private nuzzle(dt: number) {
+    this.cuddle = Math.max(0, this.cuddle - dt);
+    this.lastPetMove = this.time;
+    this.petDir = -this.contactSide;
+    const head = this.headScreen();
+    if (Math.hypot(this.tip.x - head.x, this.tip.y - head.y) > 118) {
+      this.cuddle = 0;
+      this.setState('PERCHED');
+      return;
+    }
+    const wave = this.reduced ? 0 : Math.sin((3 - this.cuddle) * 8);
+    const dx = this.tip.x - this.contactSide * (19 + wave * 3) - head.x;
+    const dy = this.tip.y - 5 + 6 * wave - head.y;
+    const step = 1 - Math.exp(-10 * dt);
+    this.moveBird(this.pos.x + dx * step, this.pos.y + dy * step);
+    this.T.yaw = this.contactSide * 0.24;
+    this.hand.rotation.z = 0.16 + wave * 0.09;
+  }
+
   private onDown = (e: PointerEvent) => {
-    const region = this.hit(e.clientX, e.clientY);
+    if (!this.model || this.gesture || !e.isPrimary || e.button !== 0) return;
+    if (this.container.style.visibility === 'hidden' || document.querySelector('[role="dialog"]')) return;
+    this.swallowClick = false;
+    if ((e.target as Element)?.closest('[role="dialog"],dialog, input,textarea,select,[aria-modal="true"]')) return;
+    const rect = this.container.getBoundingClientRect();
+    this.raycaster.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / this.w * 2 - 1,
+      1 - (e.clientY - rect.top) / this.h * 2), this.camera);
+    const isHand = this.hand.visible && this.raycaster.intersectObject(this.hand, true).length > 0;
+    const region = isHand ? 'hand' : this.hit(e.clientX, e.clientY);
     if (!region) return;
+    this.dragging = false;
+    this.origin.set(isHand ? this.tip.x : this.pos.x, isHand ? this.tip.y : this.pos.y);
+    if (e.isTrusted) this.container.setPointerCapture(e.pointerId);
     // 초롱이를 만진 손길은 아래 화면으로 넘기지 않는다
     e.stopPropagation();
     e.preventDefault();
@@ -571,7 +648,24 @@ export class ParrotController {
     g.speeds.push(d / Math.max(1, now - g.lt));
     if (g.speeds.length > 6) g.speeds.shift();
     g.lx = e.clientX; g.ly = e.clientY; g.lt = now;
-    if (g.moved < 14) return;
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    // Short strokes across the cheek still count as petting.
+    const dragThreshold = g.region === 'hand' ? 4 : g.region === 'pet' ? 26 : 12;
+    if (this.dragging || Math.hypot(dx, dy) > dragThreshold) {
+      if (!this.dragging) {
+        this.cuddle = 0;
+        this.dragging = true;
+        this.flight = null;
+        if (g.region !== 'hand') this.manual = true;
+        this.setState('PERCHED');
+      }
+      if (g.region === 'hand') {
+        this.tip.set(clamp(this.origin.x + dx, 25, this.w - 40), clamp(this.origin.y + dy, 22, this.h - 143));
+        this.T.hy = clamp((this.tip.x - this.pos.x) / 120, -0.65, 0.65);
+      } else this.moveBird(this.origin.x + dx, this.origin.y + dy);
+      return;
+    }
+    if (g.region === 'hand' || g.moved < 14) return;
     if (g.region === 'dislike') { if (this.state !== 'ANGRY_BITING') this.setState('ANGRY_BITING'); return; }
     const avg = g.speeds.reduce((a, b) => a + b, 0) / g.speeds.length;
     if (avg > 3.2) { if (this.state !== 'ANGRY_BITING') this.setState('ANGRY_BITING'); return; } // 너무 거칠게 문지르면 화남
@@ -591,6 +685,11 @@ export class ParrotController {
     e.stopPropagation();
     this.gesture = null;
     window.setTimeout(() => { this.swallowClick = false; }, 350);
+    if (this.dragging || g.region === 'hand') {
+      this.dragging = false;
+      if (!this.cuddle) this.approachHand();
+      return;
+    }
     if (g.moved >= 14) return; // 문지르기였다
     // 콕 누르기
     if (g.region === 'dislike') return this.setState('ANGRY_BITING');
@@ -606,7 +705,7 @@ export class ParrotController {
   };
 
   private emptyTap(e: PointerEvent) {
-    if (this.state === 'FLYING' || !this.model) return;
+    if (this.state === 'FLYING' || !this.model || this.perchId === 'settings') return;
     const target = e.target as Element | null;
     if (target?.closest?.(NON_INTERACTIVE)) return;
     const r = this.container.getBoundingClientRect();
@@ -626,7 +725,10 @@ export class ParrotController {
     if (this.gesture) e.preventDefault(); // 쓰다듬는 동안 화면 스크롤 막기
   };
   private onCancel = (e: PointerEvent) => {
-    if (this.gesture?.id === e.pointerId) this.gesture = null;
+    if (this.gesture?.id !== e.pointerId) return;
+    this.gesture = null;
+    this.dragging = false;
+    this.swallowClick = false;
   };
 
   private listen() {

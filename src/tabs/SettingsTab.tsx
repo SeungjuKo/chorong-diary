@@ -93,7 +93,7 @@ export function SettingsTab() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="settings-tab space-y-4">
       <PageTitle title="잠금 · 백업" sub="우리만의 비밀 다이어리" />
       <section ref={perchRef('settings')} className="card relative !mt-2 p-4">
         <SectionTitle>

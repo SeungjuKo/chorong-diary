@@ -36,7 +36,7 @@ const fbm = (x, y, s = 0) => (vnoise(x, y, s) * 0.55 + vnoise(x * 2.1, y * 2.1, 
 const endEnv = (t, k = 10) => Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(2 * t - 1), k)));
 
 /* ---------------- 뼈대 (바인드 포즈는 회전 없음, 위치만) ---------------- */
-// 키 약 1 (발바닥 y=0, 머리 꼭대기 y≈0.94), 앞쪽 +Z
+// 키 약 1 (발바닥 y=0, 머리 꼭대기 y≈0.92), 앞쪽 +Z
 const JOINTS = [
   ['root', null, [0, 0, 0]],
   ['hips', 'root', [0, 0.32, -0.03]],
@@ -184,32 +184,42 @@ const body = new MeshBuilder('Body').add(orient(sphere(72, 54, d => {
   return w;
 }, 'body').normals();
 
-// 머리: 큰 둥근 머리(코뉴어 비율), 아래쪽은 목에 섞인다
-const head = new MeshBuilder('Head').add(orient(sphere(60, 44, d => d.multiply(V(0.144, 0.147, 0.161)).add(HEAD_C))),
-  p => (p.y < 0.7 ? [['head', 0.5], ['neck', 0.5]] : [['head', 1]]), 'head').normals();
+// 정수리는 낮고 완만하게, 이마는 콧등 쪽으로 경사지게 다듬는다.
+const head = new MeshBuilder('Head').add(orient(sphere(60, 44, d => {
+  const top = Math.max(0, d.y), front = Math.max(0, d.z);
+  const crown = top * (1 - top * top);
+  const forehead = front * front * smooth(0, 0.65, top);
+  // 뒤통수는 길게 뽑아 목덜미로 연결하고, 눈 아래의 볼깃은 살짝 도톰하게 남긴다.
+  const cheek = Math.exp(-(((d.y + 0.26) / 0.32) ** 2 + ((d.z - 0.2) / 0.58) ** 2));
+  return V(
+    d.x * (0.13 + 0.01 * cheek - 0.016 * front * front - 0.009 * top),
+    0.13 * d.y + 0.045 * crown - 0.026 * forehead,
+    d.z * (0.17 - 0.012 * d.z) + 0.022 * Math.min(0, d.y) - 0.012 * top * top,
+  ).add(HEAD_C);
+})), p => along(Math.max(p.y, 0.68), [['neck', 0.61], ['head', 0.75]]), 'head').normals();
 
 // 부리: 위는 갈고리처럼 휘고, 아래는 짧게. 위아래 분리
 const X = () => V(1, 0, 0);
 const beakUpper = new MeshBuilder('Beak_Upper').add(orient(sweep({
-  P0: V(0, 0.805, 0.17), P1: V(0, 0.818, 0.275), P2: V(0, 0.69, 0.262), hint: X,
-  rw: t => 0.05 * (1 - 0.82 * t) * endEnv(t, 6), rh: t => 0.047 * (1 - 0.78 * t) * endEnv(t, 6), seg: 40, ring: 24,
+  P0: V(0, 0.807, 0.163), P1: V(0, 0.836, 0.301), P2: V(0, 0.697, 0.257), hint: X,
+  rw: t => 0.058 * (1 - 0.91 * t) * endEnv(t, 8), rh: t => 0.046 * (1 - 0.88 * t) * endEnv(t, 8), seg: 40, ring: 24,
 })), () => [['head', 1]], 'beakU').normals();
 const beakLower = new MeshBuilder('Beak_Lower').add(orient(sweep({
-  P0: V(0, 0.745, 0.165), P1: V(0, 0.722, 0.232), P2: V(0, 0.736, 0.25), hint: X,
-  rw: t => 0.036 * (1 - 0.6 * t) * endEnv(t, 6), rh: t => 0.022 * (1 - 0.5 * t) * endEnv(t, 6), seg: 28, ring: 20,
+  P0: V(0, 0.745, 0.165), P1: V(0, 0.758, 0.235), P2: V(0, 0.761, 0.258), hint: X,
+  rw: t => 0.045 * (1 - 0.54 * t) * endEnv(t, 6), rh: t => 0.034 * (1 - 0.5 * t) * endEnv(t, 6), seg: 28, ring: 20,
 })), () => [['jaw', 1]], 'beakL').normals();
 
 // 납막(콧등)과 콧구멍
-const cere = new MeshBuilder('Cere').add(orient(sphere(24, 12, d => d.multiply(V(0.034, 0.016, 0.02)).add(V(0, 0.84, 0.2)))), () => [['head', 1]]).normals();
+const cere = new MeshBuilder('Cere').add(orient(sphere(24, 12, d => d.multiply(V(0.038, 0.014, 0.024)).add(V(0, 0.848, 0.198)))), () => [['head', 1]]).normals();
 const nostrils = new MeshBuilder('Nostrils');
-for (const s of [1, -1]) nostrils.add(orient(sphere(10, 6, d => d.multiplyScalar(0.0048).add(V(s * 0.012, 0.848, 0.214)))), () => [['head', 1]]);
+for (const s of [1, -1]) nostrils.add(orient(sphere(10, 6, d => d.multiplyScalar(0.0048).add(V(s * 0.017, 0.857, 0.212)))), () => [['head', 1]]);
 nostrils.normals();
 
 // 눈·흰 눈테·눈꺼풀
 const eyes = new MeshBuilder('Eyes'), rings = new MeshBuilder('EyeRings'), lids = new MeshBuilder('Eyelids');
 const lidClosed = [];
 for (const [side, s] of [['L', 1], ['R', -1]]) {
-  const E = V(s * 0.118, 0.815, 0.1), d = V(s * 0.82, 0.12, 0.55).normalize();
+  const E = V(s * 0.101, 0.812, 0.117), d = V(s * 0.89, 0.16, 0.43).normalize();
   const up = V(0, 1, 0).sub(d.clone().multiplyScalar(d.y)).normalize(), xx = up.clone().cross(d);
   const toWorld = (l, r) => xx.clone().multiplyScalar(l.x * r).addScaledVector(up, l.y * r).addScaledVector(d, l.z * r).add(E);
   eyes.add(orient(sphere(32, 20, q => toWorld(V(q.x, q.z, q.y), 0.032)), E), () => [['head', 1]]);
@@ -218,7 +228,9 @@ for (const [side, s] of [['L', 1], ['R', -1]]) {
   for (let i = 0; i <= RS; i++) for (let k = 0; k <= TS; k++) {
     const a = (i / RS) * Math.PI * 2, b = (k / TS) * Math.PI * 2;
     const R = 0.035 + 0.012 * Math.cos(b);
-    const p = toWorld(V(Math.cos(a) * R / 0.032, Math.sin(a) * R / 0.032 * 0.92, (0.015 + 0.004 * Math.sin(b)) / 0.032), 0.032);
+    // 눈테 바깥쪽을 볼의 곡률에 맞춰 안으로 감싼다.
+    const depth = 0.017 + 0.005 * Math.sin(b) - 0.016 * smooth(0.029, 0.047, R);
+    const p = toWorld(V(Math.cos(a) * R, Math.sin(a) * R * 0.92, depth), 1);
     ring.pos.push(p.x, p.y, p.z); ring.uv.push(i / RS, k / TS);
   }
   for (let i = 0; i < RS; i++) for (let k = 0; k < TS; k++) { const a = i * (TS + 1) + k, b = a + TS + 1; ring.idx.push(a, b, a + 1, b, b + 1, a + 1); }

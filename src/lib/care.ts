@@ -70,13 +70,16 @@ export function summarize(days: DayRecord[], settings: Settings): CareSummary {
 }
 
 const RANDOM_LINES = [
-  '해바라기씨 하나만 더 주라...',
-  '언니 오늘 내 사진 찍었어?',
+  '엄마는 왜 이렇게 동그랗게 생겼어?',
+  '엄마 나랑 같이 놀아줘서 고마워.',
+  '해바라기씨 하나만 줘!',
+  '엄마 볼따구 한번만 만져봐도 돼?',
+  '지우 엄마, 오늘 내 사진 찍었어?',
   '목욕하고 뽀송해지고 싶어!',
   '머리 긁어 줘, 여기 여기!',
   '오늘 일기에 나 귀엽다고 써 줘',
   '삐약! 아니 꺅!',
-  '언니 숙제 다 했어? 나랑 놀자',
+  '지우 엄마, 숙제 다 했어? 나랑 놀자',
 ];
 
 export function chorongLines(summary: CareSummary, settings: Settings) {
