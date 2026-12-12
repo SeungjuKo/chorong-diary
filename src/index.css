@@ -276,15 +276,29 @@ main:has(.settings-tab) {
 }
 
 /* 후추 놀이 버튼 위에서 달력과 사진 기록을 스크롤한다. */
-.app-frame:has(.pepper-actions) > .no-scrollbar {
-  margin-bottom: calc(132px + max(12px, env(safe-area-inset-bottom)));
+.app-frame:has(.bird-actions) > .no-scrollbar {
+  margin-bottom: calc(184px + max(12px, env(safe-area-inset-bottom)));
 }
-.app-frame:has(.pepper-actions) > [data-pepper] {
-  bottom: calc(124px + max(12px, env(safe-area-inset-bottom)));
+.app-frame:has(.bird-actions) > [data-pepper] {
+  bottom: calc(176px + max(12px, env(safe-area-inset-bottom)));
 }
-.app-frame:has(.pepper-actions) main {
+.app-frame:has(.bird-actions) main {
   padding-bottom: 1.5rem;
 }
-.app-frame:has(.pepper-actions) section:has([data-calendar-day]) {
-  margin-bottom: clamp(3.5rem, calc(100dvh - 630px), 12rem);
+.app-frame:has(.bird-actions) section:has([data-calendar-day]) {
+  margin-bottom: clamp(3.5rem, calc(100dvh - 682px), 12rem);
 }
+
+.bird-actions button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 42px;
+  padding-inline: clamp(9px, 4vw, 20px);
+  font-size: 14px;
+  box-shadow: var(--shadow-soft);
+}
+.bird-actions button:first-child { background: #fff3c9; border-color: #f6ce7c; color: #754620; }
+.bird-actions [aria-pressed="true"] { background: #ffd4e2; }

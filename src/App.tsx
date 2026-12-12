@@ -1,8 +1,9 @@
-import { PlayProvider, PepperLayer } from './components/PepperPlay';
+import { PlayProvider, PepperLayer, useBirdPlay } from './components/PepperPlay';
 import { AnimatePresence, motion } from 'framer-motion';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Header } from './components/Header';
 import { LockScreen } from './components/LockScreen';
+import { BirdFallback } from './components/BirdFallback';
 import { Mascot } from './components/Mascot';
 import { TabBar } from './components/TabBar';
 import { Toast } from './components/ui';
@@ -17,6 +18,16 @@ import { useMascot3D } from './state/mascotMode';
 
 // three.js 는 무거우니 3D 초롱이를 쓸 때만 따로 불러온다
 const Parrot3D = lazy(() => import('./components/Parrot3D'));
+
+function FlatMascot({ perch }: { perch: string }) {
+  const { bird } = useBirdPlay();
+  return bird ? null : <Mascot perchId={perch} />;
+}
+
+function FlatAction() {
+  const { bird, finishBird } = useBirdPlay();
+  return bird && <BirdFallback key={bird} action={bird} done={finishBird} />;
+}
 
 export default function App() {
   const { gate, toast } = useDiary();
@@ -72,7 +83,7 @@ export default function App() {
                     {tab === 'settings' && <SettingsTab />}
                   </motion.div>
                 </AnimatePresence>
-                {mascot3d === false || failed3d ? <Mascot perchId={perch} /> : null}
+                {mascot3d === false || failed3d ? <FlatMascot perch={perch} /> : null}
               </main>
             </div>
             {use3d && (
@@ -80,7 +91,8 @@ export default function App() {
                 <Parrot3D perchId={perch} onFail={() => setFailed3d(true)} />
               </Suspense>
             )}
-            {tab !== 'settings' && <PepperLayer />}
+            {(mascot3d === false || failed3d) && <FlatAction />}
+            {tab === 'calendar' && <PepperLayer />}
             <TabBar tab={tab} onChange={changeTab} />
           </PlayProvider>
         )}

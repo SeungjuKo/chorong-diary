@@ -1,3 +1,4 @@
+import { makeSeedMeal } from './seed';
 import { makeHand } from './hand';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -11,6 +12,7 @@ export type LineKind = 'tap' | 'pet' | 'angry' | 'random';
 export interface ParrotHooks {
   /** 횃대 요소 찾기 (perchRegistry) */
   perch(id: string): HTMLElement | undefined;
+  finishBird(): void;
   say(text: string): void;
   line(kind: LineKind): string;
   hearts(x: number, y: number, n: number): void;
@@ -77,6 +79,7 @@ export class ParrotController {
   private pos = new THREE.Vector3(-999, -999, 0); // 발 위치 (px 공간)
   private placed = false;
   private perchId = '';
+  private playBottom = 0;
   private useBottom = false;
   private visibleFor = 0;
   private hiddenFor = 0;
@@ -101,6 +104,11 @@ export class ParrotController {
 
   // 입력
   private hand = makeHand();
+  private meal = makeSeedMeal();
+  private birdAction: 'seed' | 'palm' | null = null;
+  private mealTime = 0;
+  private palmReady = false;
+  private beakTip = new THREE.Vector3();
   private tip = new THREE.Vector2(46, 0);
   private manual = false;
   private dragging = false;
@@ -141,7 +149,8 @@ export class ParrotController {
     key.position.set(300, 600, 700);
     const rim = new THREE.DirectionalLight(0xffd3e4, 2.4);
     rim.position.set(-400, 350, -700);
-    this.scene.add(key, rim, this.bird, this.hand);
+    this.scene.add(key, rim, this.bird, this.hand, this.meal.root);
+    this.hand.visible = false;
     this.camera.position.set(0, 0, CAM_DIST);
 
     this.resize();
@@ -174,11 +183,17 @@ export class ParrotController {
     }
   }
 
+  private measurePlayArea() {
+    const bar = this.container.parentElement?.querySelector('.bird-actions');
+    this.playBottom = bar ? bar.getBoundingClientRect().top - this.container.getBoundingClientRect().top : this.h-95;
+  }
+
   private resize() {
     const r = this.container.getBoundingClientRect();
     this.w = Math.max(1, r.width);
     this.h = Math.max(1, r.height);
-    this.tip.set(clamp(this.tip.x, 37, this.w - 37), clamp(this.tip.y || this.h - 166, 78, this.h - 147));
+    this.measurePlayArea();
+    this.tip.set(clamp(this.tip.x, 37, this.w - 37), clamp(this.tip.y || this.h - 166, 78, this.playBottom - 52));
     if (this.manual) this.moveBird(this.pos.x, this.pos.y);
     this.renderer.setSize(this.w, this.h, false);
     this.camera.aspect = this.w / this.h;
@@ -186,16 +201,57 @@ export class ParrotController {
     this.camera.updateProjectionMatrix();
   }
 
-  showPalm(enabled: boolean) {
-    this.hand.visible = enabled && this.perchId !== 'settings';
-    if (!this.hand.visible) this.cuddle = 0;
+  playBird(action: 'seed' | 'palm' | null) {
+    this.birdAction = action;
+    this.mealTime = 0;
+    this.meal.root.visible = this.hand.visible = this.palmReady = false;
+    this.cuddle = 0;
+    if (action === 'seed') this.manual = false;
+  }
+
+  private updateMeal(dt: number) {
+    const t = this.mealTime += dt;
+    const reach = bump(t,.68,.6);
+    const bite = t<1.28 || t>3.28 ? 0 : Math.sin((t-1.05)*Math.PI*2)**2;
+    const T = this.T;
+    T.yaw = -1.06;
+    T.hy = -.1;
+    T.hp = .13*reach + .22*bite - .2*bump(t,3.28,.55);
+    T.hr = .08*bite;
+    T.neck = T.lunge = T.bob = T.flap = T.crest = T.fluff = 0;
+    T.pitch = .06;
+    T.tail = -.9;
+    T.scale = 1 + .48*smooth(0,.58,t)*(1-smooth(3.54,4.2,t));
+    T.eye = .85*bump(t,3.32,.52);
+    T.beak = 1.3*reach + 1.35*bite;
+    this.pos.x = damp(this.pos.x, this.w*.65, 8,dt);
+    this.pos.y = damp(this.pos.y, clamp(this.h*.38,198,345), 8,dt);
+    this.pos.z = damp(this.pos.z,0,8,dt);
+  }
+
+  private placeMeal() {
+    const head = this.model?.getObjectByName('head');
+    if (head) {
+      // Tip between the hooked upper beak and the lower jaw, in head bone space.
+      head.localToWorld(this.beakTip.set(0,-.04,.206));
+    } else if (!this.rig?.bonePosition('jaw',this.beakTip)) {
+      this.beakTip.copy(this.bird.position);
+    }
+    this.beakTip.project(this.camera);
+    this.meal.update(this.mealTime,this.beakTip.x*this.w/2,this.beakTip.y*this.h/2,-1);
+    if (this.mealTime>=4.2) {
+      this.playBird(null);
+      this.setState('PERCHED');
+      this.hooks.finishBird();
+    }
   }
 
   setPerch(id: string) {
     if (id === this.perchId) return;
     this.perchId = id;
+    this.measurePlayArea();
     this.hand.scale.x = this.tip.x < this.w / 2 ? -1 : 1;
-    this.hand.visible = id !== 'settings';
+    if (id === 'settings') this.playBird(null);
     if (id === 'settings') {
       this.flight = null;
       this.setState('PERCHED');
@@ -208,7 +264,7 @@ export class ParrotController {
 
   /* ---------------- 횃대 ---------------- */
   private bottomPerch() {
-    return new THREE.Vector2(this.w - 58, this.h - 145);
+    return new THREE.Vector2(this.w - 58, this.playBottom - 50);
   }
   private perchPoint(): { p: THREE.Vector2; visible: boolean } {
     // 달력 전체가 보일 때는 마지막 주 날짜 위에 앉지 않는다.
@@ -219,7 +275,7 @@ export class ParrotController {
     if (!el) return { p: this.bottomPerch(), visible: false };
     const r = el.getBoundingClientRect();
     const p = new THREE.Vector2(clamp(r.right - cr.left - (onCalendar || this.perchId === 'calendar' ? 69 : 43), 46, this.w - 46), r.top - cr.top + 2);
-    return { p, visible: r.width > 0 && p.y > 112 && p.y < this.h - 120 };
+    return { p, visible: r.width > 0 && p.y > 112 && p.y < this.playBottom - 25 };
   }
   private home() {
     return this.useBottom ? this.bottomPerch() : this.perchPoint().p;
@@ -228,7 +284,7 @@ export class ParrotController {
   /* ---------------- 비행 ---------------- */
   /** 현재 위치 → (경유점) → 횃대. 3D 캐트멀-롬(베지어 계열) 곡선 */
   startFlight(via: THREE.Vector3[], after: ParrotState = 'PERCHED') {
-    if (!this.model || this.dragging || this.perchId === 'settings') return;
+    if ((this.birdAction === 'seed' && this.mealTime > 0) || !this.model || this.dragging || this.perchId === 'settings') return;
     this.manual = false;
     this.cuddle = 0;
     const dest2 = this.home();
@@ -437,24 +493,33 @@ export class ParrotController {
     this.time += dt;
     this.stateT += dt;
 
+    const feeding = this.birdAction === 'seed' && this.state !== 'FLYING';
+    if (feeding && !this.mealTime) this.setState('PERCHED');
+    if (this.birdAction === 'palm' && !this.palmReady && this.state !== 'FLYING') {
+      const head = this.headScreen();
+      this.hand.visible = this.palmReady = true;
+      this.tip.set(clamp(head.x+(head.x>this.w/2?-20:20),37,this.w-37),clamp(head.y+17,78,this.playBottom-52));
+      this.approachHand();
+    }
     this.hand.position.set(this.tip.x - this.w / 2, this.h / 2 - this.tip.y, 0);
     if (this.dragging && this.gesture?.region === 'hand' && !this.cuddle && this.state !== 'HAPPY_PETTING') {
       this.approachHand();
     }
     if (this.state === 'FLYING' && this.flight) this.updateFlight(dt);
-    else if (!this.manual) this.followPerch(dt);
+    else if (!feeding && !this.manual) this.followPerch(dt);
     if (this.cuddle > 0) this.nuzzle(dt);
     else {
       if (Math.abs(this.tip.x - this.pos.x) > 32) this.hand.scale.x = Math.sign(this.tip.x - this.pos.x);
       this.hand.rotation.z = this.hand.scale.x * 0.16;
     }
-    this.updateState(dt);
+    if (feeding) this.updateMeal(dt);
+    else this.updateState(dt);
 
     // 값 부드럽게 따라가기 (상태마다 반응 속도 다르게)
     const P = this.P, T = this.T;
     const fast = this.state === 'ANGRY_BITING' ? 22 : 9;
     P.eye = damp(P.eye, T.eye, this.state === 'HAPPY_PETTING' ? 2.2 : 10, dt);
-    P.beak = damp(P.beak, T.beak, fast, dt);
+    P.beak = damp(P.beak, T.beak, feeding ? 28 : fast, dt);
     P.fluff = damp(P.fluff, T.fluff, 3.5, dt);
     P.crest = damp(P.crest, T.crest, fast, dt);
     P.hy = damp(P.hy, T.hy, this.state === 'IDLE' ? 14 : 7, dt);
@@ -474,6 +539,7 @@ export class ParrotController {
     this.pose(dt);
     this.place();
     const h = this.headScreen();
+    if (feeding) this.placeMeal();
     this.hooks.anchor(h.x, h.y);
     const hide = this.perchId === 'settings' && (!this.hooks.perch('settings') || h.y < 65);
     this.container.style.visibility = hide ? 'hidden' : '';
@@ -585,7 +651,7 @@ export class ParrotController {
   }
 
   private moveBird(x: number, y: number) {
-    this.pos.set(clamp(x, 37, this.w - 37), clamp(y, 146, this.h - 95), 0);
+    this.pos.set(clamp(x, 37, this.w - 37), clamp(y, 146, this.playBottom-8), 0);
   }
 
   private approachHand() {
@@ -622,7 +688,7 @@ export class ParrotController {
 
   private pressedDay: HTMLButtonElement | null = null;
   private onDown = (e: PointerEvent) => {
-    if (!this.model || this.gesture || !e.isPrimary || e.button !== 0) return;
+    if (this.birdAction === 'seed' || !this.model || this.gesture || !e.isPrimary || e.button !== 0) return;
     if (this.container.style.visibility === 'hidden' || document.querySelector('[role="dialog"]')) return;
     this.swallowClick = false;
     if ((e.target as Element)?.closest('[role="dialog"],dialog, [data-pepper], input,textarea,select,[aria-modal="true"]')) return;
@@ -678,7 +744,7 @@ export class ParrotController {
         this.setState('PERCHED');
       }
       if (g.region === 'hand') {
-        this.tip.set(clamp(this.origin.x + dx, 37, this.w - 37), clamp(this.origin.y + dy, 78, this.h - 143));
+        this.tip.set(clamp(this.origin.x + dx, 37, this.w - 37), clamp(this.origin.y + dy, 78, this.playBottom - 48));
         this.T.hy = clamp((this.tip.x - this.pos.x) / 120, -0.65, 0.65);
       } else this.moveBird(this.origin.x + dx, this.origin.y + dy);
       return;

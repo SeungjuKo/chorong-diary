@@ -1,4 +1,3 @@
-import { PepperPanel } from '../components/PepperPlay';
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { ChorongIdleSvg } from '../components/ChorongSvg';
@@ -89,8 +88,7 @@ export function SettingsTab() {
   return (
     <div className="settings-tab space-y-4">
       <PageTitle title="설정" sub="우리만의 비밀 다이어리" />
-      <div ref={perchRef('settings')}><PepperPanel /></div>
-      <section className="card relative p-4">
+      <section ref={perchRef('settings')} className="card relative p-4">
         <SectionTitle>
           <span className="flex items-center gap-1.5">
             <HeartLockIcon size={24} /> 다이어리 비밀 잠금

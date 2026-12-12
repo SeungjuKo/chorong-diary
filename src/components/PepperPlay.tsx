@@ -1,10 +1,15 @@
-import { Component, createContext, lazy, Suspense, useEffect, useContext, useState, type ReactNode } from 'react';
+import { Component, createContext, lazy, Suspense, useEffect, useContext, useState, useCallback, type ReactNode } from 'react';
 
 const Playground = lazy(() => import('./Playground'));
 export type Play = { big: boolean; small: boolean; snacks: boolean };
 const empty: Play = { big: false, small: false, snacks: false };
 export type Cue = { kind: 'walk' | 'feed' | 'lift' };
-const Context = createContext({ play: empty, calendar: false, cue: null as Cue | null, signal: (_: Cue | null) => {}, toggle: (_: keyof Play) => {}, unavailable: false, fail: () => {} });
+type BirdAction = 'seed' | 'palm' | null;
+const Context = createContext({
+  play: empty, cue: null as Cue | null, signal: (_: Cue | null) => {},
+  bird: null as BirdAction, chooseBird: (_: BirdAction) => {}, finishBird: () => {},
+  snacks: () => {}, unavailable: false, fail: () => {},
+});
 
 // A failed lazy chunk must leave the diary and its unsaved text mounted.
 class PlayBoundary extends Component<{ children: ReactNode; onFail: () => void }> {
@@ -14,22 +19,37 @@ class PlayBoundary extends Component<{ children: ReactNode; onFail: () => void }
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export function useSnacks() {
-  const { play, cue } = useContext(Context);
-  return play.snacks || cue?.kind === 'feed' || cue?.kind === 'lift';
+export function useBirdPlay() {
+  const { bird, finishBird } = useContext(Context);
+  return { bird, finishBird };
 }
 
 export function PlayProvider({ children, calendar }: { children: ReactNode; calendar: boolean }) {
-  const [cue, signal] = useState<Cue | null>(null);
-  useEffect(() => { if (!calendar) signal(null); }, [calendar]);
+  const [cue, setCue] = useState<Cue | null>(null);
+  const [bird, setBird] = useState<BirdAction>(null);
   const [play, setPlay] = useState(empty);
   const [unavailable, setUnavailable] = useState(false);
-  function toggle(key: keyof Play) {
-    signal(null);
-    setPlay(old => ({ ...old, [key]: !old[key] }));
+  const finishBird = useCallback(() => setBird(null), []);
+  function chooseBird(action: BirdAction) {
+    setCue(null);
+    setPlay(empty);
+    setBird(action);
   }
-  function fail() { signal(null); setUnavailable(true); setPlay(empty); }
-  return <Context.Provider value={{ play, calendar, cue, signal, toggle, unavailable, fail }}>{children}</Context.Provider>;
+  useEffect(() => { if (!calendar) chooseBird(null); }, [calendar]);
+  function signal(next: Cue | null) {
+    if (next) {
+      setBird(null);
+      setPlay(old => ({ ...old, big:true, small:true }));
+    }
+    setCue(next);
+  }
+  function snacks() {
+    setBird(null);
+    setCue(null);
+    setPlay(old => ({ big:true, small:true, snacks:!old.snacks }));
+  }
+  function fail() { setUnavailable(true); setPlay(empty); setCue(null); }
+  return <Context.Provider value={{ play, cue, signal, bird, chooseBird, finishBird, snacks, unavailable, fail }}>{children}</Context.Provider>;
 }
 
 function Paw() {
@@ -41,52 +61,44 @@ function Paw() {
   </svg>;
 }
 
-function SnacksButton({ compact = false }) {
-  const { play, toggle } = useContext(Context);
+function SnacksButton() {
+  const { play, snacks } = useContext(Context);
   const label = play.snacks ? '간식 정리' : '간식 꺼내기';
   return <button type="button" title={label} aria-label={label} className="jelly pointer-events-auto inline-flex min-h-10 items-center justify-center gap-1.5 px-4 text-[14px]"
-    aria-pressed={play.snacks} onClick={() => toggle('snacks')}>
+    aria-pressed={play.snacks} onClick={snacks}>
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
       <path transform="rotate(-25 12 12)" fill="#ffe7ad" stroke="#915036" strokeWidth="1.5" d="M6 9C4 4 0 8 2 12C0 16 5 20 6 15H18C19 20 24 16 22 12C24 8 19 4 18 9Z"/>
     </svg>
-    {!compact && label}
   </button>;
 }
 
-export function PepperPanel() {
-  const { play, toggle, unavailable } = useContext(Context);
-  const active = play.big || play.small || play.snacks;
-  return <section data-pepper className="card relative !mt-2 p-4">
-    <h2 className="font-round mb-3 flex items-center gap-2 text-[17px]"><Paw />후추랑 놀기</h2>
-    {unavailable ? <p role="alert">3D 화면을 열지 못했어요. WebGL을 지원하는 브라우저에서 다시 열어 주세요.</p> : <>
-      <div className="grid grid-cols-2 gap-2">
-        {(['big','small'] as const).map(key => <button key={key} type="button" aria-pressed={play[key]}
-          className="jelly-soft min-h-11 text-[14px]" onClick={() => toggle(key)}>
-          {key === 'big' ? '큰 후추' : '작은 후추'} {play[key] ? '돌려보내기' : '소환'}
-        </button>)}
-        <div className="col-span-2 grid"><SnacksButton /></div>
-      </div>
-      {active && <div className="relative mt-3 h-[268px] overflow-hidden rounded-[20px] border border-dashed border-line bg-cream">
-        <PepperLayer inline />
-      </div>}
-      <p className="mt-3 text-[13px] leading-relaxed text-mute">간식을 눌러 집고 후추 코앞으로 끌어 보세요. 다시 누르면 내려놓아요. 후추도 끌어서 옮길 수 있어요.</p>
-      <p className="mt-2 text-[13px] leading-relaxed text-mute">달력에서 ‘간식 집어서 들기’를 누르고 손을 끌어 보세요. 작은 후추는 폴짝폴짝 뛰고 큰 후추는 걸어서 따라와요.</p>
-    </>}
-  </section>;
-}
-
-export function PepperLayer({ inline = false }: { inline?: boolean }) {
-  const { play, fail, calendar, cue, signal } = useContext(Context);
+export function PepperLayer() {
+  const { play, fail, unavailable, cue, signal, bird, chooseBird } = useContext(Context);
   const lifting = cue?.kind === 'lift';
-  const controls = calendar && !inline && (play.big || play.small);
-  if (!play.big && !play.small && !play.snacks) return null;
-  return <div data-pepper className={'pointer-events-none absolute inset-x-0 z-[35] ' + (inline ? 'inset-y-0' : 'top-[72px] bottom-[136px]')}>
-    <PlayBoundary onFail={fail}>
-    <Suspense fallback={<span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white px-3 py-1 text-sm">준비 중…</span>}>
-      <Playground play={play} onFail={fail} cue={controls ? cue : null} signal={signal} />
-    </Suspense>
-    </PlayBoundary>
-    {controls ? <div className="pepper-actions absolute -bottom-11 inset-x-0 flex items-center justify-center gap-1.5 whitespace-nowrap">
+  return <div data-pepper className="pointer-events-none absolute inset-x-0 top-[72px] z-[35]">
+    {play.big && <PlayBoundary onFail={fail}>
+      <Suspense fallback={<span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white px-3 py-1 text-sm">준비 중…</span>}>
+        <Playground play={play} onFail={fail} cue={cue} signal={signal} />
+      </Suspense>
+    </PlayBoundary>}
+    <div className="bird-actions absolute inset-x-0 top-full flex justify-center gap-2" role="group" aria-label="초롱이랑 놀기">
+      <button type="button" className="jelly-soft" disabled={bird==='seed'} onClick={() => chooseBird('seed')}>
+        <svg width="25" height="25" viewBox="0 0 28 28" aria-hidden>
+          <g transform="rotate(33 14 14)" strokeLinecap="round">
+            <path d="M14 2Q6 11 6 18a8 8 0 0 0 16 0Q22 11 14 2Z" fill="#474144" stroke="#392d31" strokeWidth="1.4"/>
+            <path d="M13 6Q6 19 12 24M16 8Q20 18 17 23" fill="none" stroke="#f6dfb3" strokeWidth="2.1"/>
+          </g>
+        </svg>{bird==='seed' ? '초롱이 냠냠…' : '해바라기씨 주기'}
+      </button>
+      <button type="button" className="jelly-soft" aria-pressed={bird==='palm'} onClick={() => chooseBird(bird==='palm' ? null : 'palm')}>
+        <svg width="24" height="24" viewBox="0 0 30 30" aria-hidden>
+          <path d="M8 26C6 22 2 17 2 14Q3 11 6 14L9 17V7Q11 3 13 7V14V4Q15 1 17 4V14V6Q19 3 21 6V15V10Q23 7 25 10V19Q25 26 20 28H11Z" fill="#ffd3b6" stroke="#ae674d" strokeWidth="1.5" strokeLinejoin="round"/>
+          <path d="M13 19Q13 16 16 18Q20 15 20 19L16 23Z" fill="#ec7196"/>
+        </svg>쓰다듬기
+      </button>
+    </div>
+    {unavailable ? <span role="alert" className="absolute -bottom-24 inset-x-0 text-center text-sm">후추를 보려면 WebGL이 필요해요.</span> :
+    <div className="pepper-actions absolute -bottom-24 inset-x-0 flex items-center justify-center gap-1.5 whitespace-nowrap">
       <button type="button" className="walk-bubble jelly-soft" onClick={() => signal({kind:'walk'})}>
         <Paw />산책갈까?
       </button>
@@ -99,7 +111,7 @@ export function PepperLayer({ inline = false }: { inline?: boolean }) {
         onClick={() => signal(lifting ? null : {kind:'lift'})}>
         {lifting ? '간식 내려놓기' : '간식 집어서 들기'}
       </button>
-      <SnacksButton compact />
-    </div> : !inline && <div className="absolute -bottom-11 left-1/2 -translate-x-1/2 whitespace-nowrap"><SnacksButton /></div>}
+      <SnacksButton />
+    </div>}
   </div>;
 }
