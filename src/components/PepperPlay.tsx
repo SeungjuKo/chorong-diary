@@ -2,11 +2,11 @@ import { Component, createContext, lazy, Suspense, useEffect, useContext, useSta
 
 const Playground = lazy(() => import('./Playground'));
 export type Play = { big: boolean; small: boolean; snacks: boolean };
-const empty: Play = { big: false, small: false, snacks: false };
+const resting: Play = { big: true, small: true, snacks: false };
 export type Cue = { kind: 'walk' | 'feed' | 'lift' };
 type BirdAction = 'seed' | 'palm' | null;
 const Context = createContext({
-  play: empty, cue: null as Cue | null, signal: (_: Cue | null) => {},
+  play: resting, cue: null as Cue | null, signal: (_: Cue | null) => {},
   bird: null as BirdAction, chooseBird: (_: BirdAction) => {}, finishBird: () => {},
   snacks: () => {}, unavailable: false, fail: () => {},
 });
@@ -27,28 +27,25 @@ export function useBirdPlay() {
 export function PlayProvider({ children, calendar }: { children: ReactNode; calendar: boolean }) {
   const [cue, setCue] = useState<Cue | null>(null);
   const [bird, setBird] = useState<BirdAction>(null);
-  const [play, setPlay] = useState(empty);
+  const [play, setPlay] = useState(resting);
   const [unavailable, setUnavailable] = useState(false);
   const finishBird = useCallback(() => setBird(null), []);
   function chooseBird(action: BirdAction) {
     setCue(null);
-    setPlay(empty);
+    setPlay(resting);
     setBird(action);
   }
   useEffect(() => { if (!calendar) chooseBird(null); }, [calendar]);
   function signal(next: Cue | null) {
-    if (next) {
-      setBird(null);
-      setPlay(old => ({ ...old, big:true, small:true }));
-    }
+    if (next) setBird(null);
     setCue(next);
   }
   function snacks() {
     setBird(null);
     setCue(null);
-    setPlay(old => ({ big:true, small:true, snacks:!old.snacks }));
+    setPlay(old => ({ ...old, snacks:!old.snacks }));
   }
-  function fail() { setUnavailable(true); setPlay(empty); setCue(null); }
+  function fail() { setUnavailable(true); setPlay(resting); setCue(null); }
   return <Context.Provider value={{ play, cue, signal, bird, chooseBird, finishBird, snacks, unavailable, fail }}>{children}</Context.Provider>;
 }
 
@@ -76,7 +73,7 @@ export function PepperLayer() {
   const { play, fail, unavailable, cue, signal, bird, chooseBird } = useContext(Context);
   const lifting = cue?.kind === 'lift';
   return <div data-pepper className="pointer-events-none absolute inset-x-0 top-[72px] z-[35]">
-    {play.big && <PlayBoundary onFail={fail}>
+    {!unavailable && <PlayBoundary onFail={fail}>
       <Suspense fallback={<span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white px-3 py-1 text-sm">준비 중…</span>}>
         <Playground play={play} onFail={fail} cue={cue} signal={signal} />
       </Suspense>

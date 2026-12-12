@@ -10,7 +10,10 @@ import { db, kvGet, kvSet } from '../lib/db';
 import { perchRef } from '../state/bus';
 import { useDiary } from '../state/diary';
 
-export function SettingsTab() {
+export function SettingsTab({ visible, onVisibility }: {
+  visible: boolean;
+  onVisibility: (value: boolean) => void;
+}) {
   const [mascot3d, setMascot3d] = useMascot3D();
   const { lock, settings, days, updateDay, showToast, refresh } = useDiary();
   const [lockOnOpen, setLockOnOpen] = useState(true);
@@ -88,7 +91,27 @@ export function SettingsTab() {
   return (
     <div className="settings-tab space-y-4">
       <PageTitle title="설정" sub="우리만의 비밀 다이어리" />
-      <section ref={perchRef('settings')} className="card relative p-4">
+      <section ref={perchRef('settings')} className="card relative p-4" aria-label="초롱이와 두 후추">
+        <SectionTitle>
+          <span className="flex items-center gap-1.5">
+            <BirdIcon size={24} /> 초롱이와 두 후추
+          </span>
+        </SectionTitle>
+        <p role="status" className="mb-3 px-1 text-[13px] leading-relaxed text-mute">
+          {visible ? '셋이 함께 달력에 나와 있어요.' : '셋 다 쉬고 있어요.'}
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" disabled={visible} onClick={() => onVisibility(true)}
+            className={`${visible ? 'jelly-soft' : 'jelly'} min-h-11 text-[15px] disabled:opacity-60`}>
+            소환!
+          </button>
+          <button type="button" disabled={!visible} onClick={() => onVisibility(false)}
+            className={`${visible ? 'jelly' : 'jelly-soft'} min-h-11 text-[15px] disabled:opacity-60`}>
+            들어가!
+          </button>
+        </div>
+      </section>
+      <section className="card relative p-4">
         <SectionTitle>
           <span className="flex items-center gap-1.5">
             <HeartLockIcon size={24} /> 다이어리 비밀 잠금

@@ -7,6 +7,7 @@ import { BirdFallback } from './components/BirdFallback';
 import { Mascot } from './components/Mascot';
 import { TabBar } from './components/TabBar';
 import { Toast } from './components/ui';
+import { kvGet, kvSet } from './lib/db';
 import { todayKey } from './lib/date';
 import type { TabKey } from './lib/types';
 import { useDiary } from './state/diary';
@@ -36,7 +37,20 @@ export default function App() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [mascot3d] = useMascot3D();
   const [failed3d, setFailed3d] = useState(false);
-  const use3d = mascot3d === true && !failed3d;
+  const [visible, showPets] = useState(true);
+  const userChanged = useRef(false);
+  useEffect(() => {
+    kvGet<boolean>('pets-visible').then(saved => {
+      if (!userChanged.current) showPets(saved ?? true);
+    });
+  }, []);
+  function setVisible(value: boolean) {
+    userChanged.current = true;
+    showPets(value);
+    void kvSet('pets-visible', value);
+  }
+  const use3d = visible && mascot3d === true && !failed3d;
+  const useFlat = visible && (mascot3d === false || failed3d);
 
   const changeTab = (t: TabKey) => {
     if (t === tab) {
@@ -80,10 +94,10 @@ export default function App() {
                   >
                     {tab === 'calendar' && <CalendarTab selected={selected} onSelect={setSelected} />}
                     {tab === 'gallery' && <GalleryTab />}
-                    {tab === 'settings' && <SettingsTab />}
+                    {tab === 'settings' && <SettingsTab visible={visible} onVisibility={setVisible} />}
                   </motion.div>
                 </AnimatePresence>
-                {mascot3d === false || failed3d ? <FlatMascot perch={perch} /> : null}
+                {useFlat && <FlatMascot perch={perch} />}
               </main>
             </div>
             {use3d && (
@@ -91,8 +105,8 @@ export default function App() {
                 <Parrot3D perchId={perch} onFail={() => setFailed3d(true)} />
               </Suspense>
             )}
-            {(mascot3d === false || failed3d) && <FlatAction />}
-            {tab === 'calendar' && <PepperLayer />}
+            {useFlat && <FlatAction />}
+            {visible && tab === 'calendar' && <PepperLayer />}
             <TabBar tab={tab} onChange={changeTab} />
           </PlayProvider>
         )}
