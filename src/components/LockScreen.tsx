@@ -145,7 +145,12 @@ function Key({ children, onPress, soft, label, disabled }: { children: ReactNode
           />
         </svg>
       )}
-      <span className="relative -mt-1">{children}</span>
+      <span
+        className={soft ? 'relative -mt-1' : 'relative font-hand text-[32px] leading-none'}
+        style={soft ? undefined : { fontFamily: 'var(--font-hand)', WebkitTextStroke: '0.35px' }}
+      >
+        {children}
+      </span>
     </motion.button>
   );
 }
