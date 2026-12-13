@@ -36,7 +36,7 @@ function Stage({engine,host,input,sound,book,publish,fail}:Bridge){
   useFrame((_,delta)=>{
     if(engine.current?.shopping&&host.current){
       const item=host.current.querySelector<HTMLCanvasElement>('canvas[data-item]');
-      const key=item?.dataset.item+'-'+item?.dataset.tone+'-'+host.current.querySelectorAll('canvas[data-item]').length;
+      const key=item?.dataset.pet+'-'+item?.dataset.item+'-'+item?.dataset.tone+'-'+host.current.querySelectorAll('canvas[data-item]').length;
       if(item&&last.current!==key)catalog(gl,host.current);
       last.current=key;
     }else last.current='';

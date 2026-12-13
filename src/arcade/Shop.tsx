@@ -73,7 +73,7 @@ export function Shop({game,seeds,close}:{game:Arcade;seeds:number;close:()=>void
       <div className="shop-list">
         <button onClick={()=>pick(-1)} aria-pressed={style<0}><span>×</span>벗기</button>
         {items.map(({label,id,i})=><button key={id} onClick={()=>pick(i)} aria-pressed={style===i}>
-          <canvas width="120" height="84" data-item={id} data-tone={color}/>{label}
+          <canvas width="120" height="84" data-pet={pet} data-item={id} data-tone={color}/>{label}
           <small>{store.owned.has(id)?'보유 중':fmt(price(id))+' 코인'}</small>
         </button>)}
         {!items.length&&<p>아직 이 부위에 산 옷이 없어요.</p>}

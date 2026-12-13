@@ -46,3 +46,25 @@ for(const big of [true,false])test((big?'big':'small')+' pepper wears all styles
   dog.root.traverse(o=>{if(o.userData.accessory)joints.add(o.parent.parent)})
   assert.equal(joints.size,4)
 })
+
+test('shirts follow each dog’s chest and leave the hindquarters uncovered',()=>{
+  for(const big of [true,false]){
+    const dog=makePepper(big)
+    const radius=big?16:13
+    const span=big?20:17
+    for(let i=0;i<8;i++){
+      const look=bare()
+      look[4]=i*10
+      dog.wardrobe.dress(look)
+      let box
+      dog.root.traverse(o=>{
+        if(!o.userData.accessory)return
+        o.geometry.computeBoundingBox()
+        box=o.geometry.boundingBox
+      })
+      assert.ok(box.max.x>=radius&&box.max.x<radius+3)
+      assert.ok(box.min.z> -span-5)
+      assert.ok(box.max.z>=span+(big?15:12))
+    }
+  }
+})

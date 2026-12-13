@@ -4,6 +4,7 @@ import {closet,colors,type Outfit} from './closet.ts';
 
 const gold='#ffba30',white='#fff6e5',dark='#473353',red='#fa395a';
 const {PI,sin,cos}=Math;
+type DogSize={width:number;height:number;span:number;chest:number;chestHeight:number};
 // Model-space millimetres relative to each animated bone. Bake each attachment into a single draw.
 function ornament(base:T.Object3D,name:string,x:number,y:number,z:number,paint:string){
   const node=new T.Group();
@@ -49,23 +50,87 @@ function ornament(base:T.Object3D,name:string,x:number,y:number,z:number,paint:s
     }
     ball(x,y,z+r*.23,r*.31,r*.31,r*.3,gold);
   }
-  function vest(){
-    // Cross sections follow the tapered chest and forward-shifted neck of parrot.glb.
-    const rows=[[158,151,199,-24],[196,174,219,-14],[269,197,238,-1],[344,205,241,6],
-      [412,201,232,16],[474,190,209,34],[538,170,182,57]];
-    const pts:number[]=[];
-    for(const [y,w,d,z] of rows)for(let i=0;i<=40;i++){
-      const a=2*PI*i/40;
-      pts.push(w*sin(a),y-380,z+d*cos(a));
+  function seam(points:T.Vector3[],radius:number,c=trim,closed=false){
+    add(new T.TubeGeometry(new T.CatmullRomCurve3(points,closed),closed?48:20,radius,7,closed),c,0,0,0);
+  }
+  function dogTop({width,height,span,chest,chestHeight}:DogSize,n:number){
+    // A knit panel follows the horizontal ribcage and ends before the hind legs.
+    const w=width+.72,h=height+.72,d=span+12.72;
+    const hem=-span*(n===7?1:.62);
+    function section(z:number,thickness:number,color:string,flare=0){
+      const scale=Math.sqrt(1-(z/d)**2)+flare;
+      seam(Array.from({length:32},(_,i)=>{
+        const a=i*PI/16;
+        return new T.Vector3(w*scale*sin(a),h*scale*cos(a),z);
+      }),thickness,color,true);
     }
+    const angle=Math.acos(hem/d);
+    add(new T.SphereGeometry(1,48,28,0,2*PI,0,angle).rotateX(PI/2).scale(w,h,d),paint,0,0,0);
+    add(new T.SphereGeometry(1,40,28).scale(w,chestHeight+.66,chest+.72).rotateX(.18),paint,0,6,span);
+    section(hem,.8,trim);
+    section(hem+2,.38,trim);
+    const front=span+chest+.72;
+    function bib(x:number,y:number){
+      return new T.Vector3(x,y,span+.18*(y-6)+(chest+.72)*Math.sqrt(Math.max(0,1-(x/w)**2-((y-6)/chestHeight)**2))+.35);
+    }
+    const accent=new T.Color(paint).multiplyScalar(.55).getStyle();
+    if(n===0||n===4){
+      for(const side of [-1,1]){
+        seam([bib(side*9,10),bib(side*7,5),bib(side*6,1)],1.35);
+        ball(...bib(side*6,1).toArray(),1.1,1.1,1.1,gold);
+      }
+      if(!n)ball(0,-2,front-.6,4,3,1.2,trim);
+      else jewel(2,0,1,front,3.9,trim);
+    }
+    if(n===1||n===3){
+      seam([bib(-9,8),bib(-5,4),bib(0,1),bib(5,4),bib(9,8)],n===1?1.6:.8);
+      seam([bib(0,1),bib(0,-3),bib(0,-7)],.48,accent);
+      for(const y of [-1,-4,-7])ball(...bib(0,y).toArray(),.96,.96,.88,gold);
+    }
+    if(n===2)jewel(1,0,.8,front,4.6,trim);
+    if(n===5)for(const z of [-4,0,4])section(z,1.02,trim);
+    if(n===6)for(const side of [-1,1])jewel(0,side*4,side*2+1,front-.4,2.8,trim);
+    if(n===7){
+      section(hem+5,1.45,trim);
+      bow(0,2,front+.3,4);
+      for(let j=-4;j<=4;j++){
+        const a=j*.32;
+        ball(sin(a)*w*.88,cos(a)*h*.88,hem,3.2,3.2,3.5,j%2?paint:trim);
+      }
+    }
+    // Back emblems follow the spine and remain visible from above during walks.
+    if(n===0||n===3)for(const s of [-1,1]){
+      seam([new T.Vector3(s*w*.55,h*.83,0),new T.Vector3(s*w*.55,h*.80,7),new T.Vector3(s*w*.55,h*.74,span*.74)],1.1);
+    }
+    if(n===2||n===4||n===6){
+      const first=parts.length;
+      jewel(n===2?1:n===4?2:0,0,0,0,5,trim);
+      for(const g of parts.slice(first))g.rotateX(-PI/2).translate(0,h+.18,0);
+    }
+  }
+  function vest(n:number){
+    // Cross sections follow the tapered chest and forward-shifted neck of parrot.glb.
+    const rows=[[212,161,212,-13],[240,173,223,-8],[280,188,231,0],[320,197,227,9],
+      [360,200,226,10],[400,196,221,14],[440,188,207,18],[480,175,192,24],[516,160,182,44]];
+    function surface(row:number,a:number){
+      const vCut=n===1||n===3?Math.max(0,1-Math.abs(Math.atan2(sin(a),cos(a)))/.87):0;
+      const f=row-vCut*2.35*Math.max(0,(row-5)/3);
+      const lo=Math.floor(f),hi=Math.ceil(f);
+      const [y,w,d,z]=rows[lo].map((v,i)=>T.MathUtils.lerp(v,rows[hi][i],f-lo));
+      return new T.Vector3(w*sin(a),y-380,z+d*cos(a));
+    }
+    const pts:number[]=[];
+    for(let j=0;j<rows.length;j++)for(let i=0;i<=40;i++)
+      pts.push(...surface(j,2*PI*i/40).toArray());
     const geo=new T.BufferGeometry(),indices:number[]=[];
     for(let j=0;j<rows.length-1;j++)for(let i=0;i<40;i++){
       const k=j*41+i;indices.push(k,k+1,k+41,k+1,k+42,k+41);
     }
     geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));
     geo.setIndex(indices);geo.computeVertexNormals();add(geo,paint,0,0,0);
-    ball(0,-218,-24,153,28,201);
-    ball(0,157,57,170,12,182);
+    for(const index of n===5?[0,2,3,4,8]:[0,8]){
+      seam(Array.from({length:40},(_,i)=>surface(index,i*PI/20)),index===8&&n===1?13:7,trim,true);
+    }
   }
   function finish(){
     const geo=mergeGeometries(parts)!;
@@ -75,14 +140,15 @@ function ornament(base:T.Object3D,name:string,x:number,y:number,z:number,paint:s
     node.add(piece);
     return node;
   }
-  return {node,vest,ball,tube,loop,jewel,bow,finish,trim};
+  return {node,dogTop,vest,ball,tube,loop,jewel,bow,finish,trim};
 }
 export class Wardrobe {
   private nodes:T.Group[][]=[];
   private current:Outfit=[];
   private model:T.Group;
   private fit?:(slot:number,nodes:T.Group[],value:number)=>void;
-  constructor(model:T.Group,fit?:Wardrobe['fit']){this.model=model;this.fit=fit;}
+  private dog?:DogSize;
+  constructor(model:T.Group,fit?:Wardrobe['fit'],dog?:DogSize){this.model=model;this.fit=fit;this.dog=dog;}
   dress(look:Outfit){
     look.forEach((value,slot)=>{
       if(this.current[slot]===value)return;
@@ -167,20 +233,21 @@ export class Wardrobe {
           if(n===6){ball(0,-71,201,26,67,13);ball(0,-15,200,26,23,22,trim);}
         }
         nodes.push(finish());
+      }else if(slot===4&&this.dog){
+        const {dogTop,finish}=mount('spine',0,0,0);
+        dogTop(this.dog,n);
+        nodes.push(finish());
       }else if(slot===4){
         const {vest,ball,tube,loop,jewel,finish,trim}=mount('spine',0,0,0);
-        vest();
-        ball(0,-188,-14,180,11,225,trim);
+        vest(n);
         if(n===0||n===4)for(const s of sides){
-          ball(s*76,96,222,15,78,18,trim,-s*.18);ball(s*64,51,240,13,13,10,gold);
+          ball(s*76,81,203,15,61,18,trim,-s*.18);ball(s*64,51,225,13,13,10,gold);
         }
-        if(n===0)ball(0,-32,246,61,43,12,trim);
-        if(n===1)for(const s of sides)ball(s*54,98,237,19,82,12,trim,-s*.72);
-        if(n===2||n===4)jewel(n===2?1:2,0,1,250,55,trim);
-        if(n===3||n===1)for(let i=-1;i<=1;i++)ball(0,i*49,251-i*i*4,11,11,9,gold);
-        if(n===5)for(const i of [-1,0,1])loop(0,i*54,0,242-i*i*5,12,trim,true);
-        if(n===6)for(let i=-1;i<=1;i++)jewel(0,i*73,i===0?41:-28,250-Math.abs(i)*14,32,trim);
-        if(n===7){tube(0,-126,0,181,113,c,256);loop(0,-181,0,256,11,trim,true);}
+        if(n===0)ball(0,-32,236,61,43,12,trim);
+        if(n===2||n===4)jewel(n===2?1:2,0,1,237,55,trim);
+        if(n===3||n===1)for(let i=-1;i<=1;i++)ball(0,i*41-27,236-i*i*3,10,10,9,gold);
+        if(n===6)for(let i=-1;i<=1;i++)jewel(0,i*73,i===0?41:-28,236-Math.abs(i)*16,32,trim);
+        if(n===7){tube(0,-131,0,204,85,c,224);loop(0,-171,0,223,9,trim,true);}
         nodes.push(finish());
       }else if(slot===5||slot===7){
         for(const s of sides){
