@@ -1,3 +1,10 @@
+import {Arena} from './arena';
+import {Course} from './course';
+import {songs} from './songs';
+import {Highway,laneX,line} from './rhythm';
+import {verdicts} from './judge';
+import {approach,bufferTime,moveSpeed,strikeRadius} from './motion';
+import type {Hooks,Strike} from './combat';
 import * as T from 'three';
 import {createStore} from 'zustand/vanilla';
 import {ChorongActor} from './ChorongActor';
@@ -10,7 +17,7 @@ const {clamp,damp}=T.MathUtils;
 const {sin,cos,hypot,PI}=Math;
 export const controls=()=>createStore(()=>({x:0,z:0,hold:false,keys:new Set<string>()}));
 export type Controls=ReturnType<typeof controls>;
-export type Screen={mode:number;done:boolean;score:number;earned:number;lost:boolean};
+export type Screen={mode:number;done:boolean;score:number;earned:number;lost:boolean;select?:boolean};
 type Body={
   obj:T.Group;kind:string;index:number;scale:number;materials:T.MeshStandardMaterial[];
   vx:number;vy:number;vz:number;life:number;flash:number;knocked:boolean;active:boolean;
@@ -31,7 +38,6 @@ export function release(root:T.Object3D){
   resources.forEach(r=>r.dispose());
   root.removeFromParent();
 }
-const islands=[[0,4,3,0],[-2,-1,2.4,.6],[2,-6,2.35,1],[-1,-11,2.3,.2],[1,-16,3,.8]];
 export class Arcade {
   root=new T.Group();
   stage=new T.Group();
@@ -48,13 +54,52 @@ export class Arcade {
   tags:NodeListOf<HTMLButtonElement>;
   waypoint:Body|null=null;
   mode=0;done=false;paused=false;time=0;clock=0;limit=0;
-  combo=0;lastHit=-10;score=0;hp=5;earned=0;fever=0;spawn=0;serial=0;
+  combo=0;lastHit=-10;score=0;hp=5;earned=0;serial=0;
   trauma=0;stop=0;kick=0;buffer=0;coyote=0;air=0;ground=true;
-  pound=false;peck=1;yaw=0;boost=0;bounce=0;dance=0;
-  transition=0;destination=0;warning=false;nextNote=0;beatStart=0;
+  pound=false;peck=1;yaw=0;bounce=0;dance=0;
+  transition=0;destination=0;warning=false;beatStart=0;
+  course?:Course;arena?:Arena;highway?:Highway;
+  selecting=false;song=0;speed=1.4;offset=0;
+  pressed=[false,false,false,false];
+  private spin=0;private feedback=0;private elapsed=0;private courseTick=0;
+  private lock=0;private cooldown=0;private guard=0;private wind=0;
+  private queue={peck:0,dash:0};
+  private swing:Strike['kind']='peck';
+  private confirmed=false;
+  private strike:Strike={id:0,p:this.pos,dir:this.dir,kind:'peck',radius:0};
+  private status:HTMLElement;private timing:HTMLElement;private gauge:HTMLElement;
+  private hooks:Hooks={
+    hit:(p,label,points)=>{
+      this.confirm();
+      this.combo=this.time-this.lastHit<2?this.combo+1:1;this.lastHit=this.time;
+      this.score+=points;if(points>0){this.earned++;this.book.seeds++;}
+      this.fx.burst(p.x,p.y+.5,p.z,1,label);
+      this.stop=.056;this.trauma=.65;this.actor.impulse('hit');this.sound.play('hit',this.combo);
+      navigator.vibrate?.(12);
+    },
+    refresh:()=>{this.air=0;this.cooldown=0;},
+    block:()=>{
+      this.lock=.21;this.cooldown=.45;this.peck=1;this.guard=0;
+      this.vel.copy(this.dir).multiplyScalar(-5);this.sound.play('hurt');this.trauma=.56;
+    },
+    hurt:(p,label)=>{
+      if(this.course){this.elapsed+=2;this.air=0;this.pound=false;this.peck=1;}
+      this.combo=0;this.sound.play('hurt');this.trauma=.85;this.actor.impulse('hit');
+      this.fx.burst(p.x,p.y+.5,p.z,.86,label);
+    },
+    parry:p=>{
+      this.confirm();this.guard=0;this.wind=.39;this.stop=.09;this.trauma=1;this.kick=5;
+      this.score+=250;this.sound.play('parry');this.fx.burst(p.x,p.y+.6,p.z,1.5,'PARRY!');
+      navigator.vibrate?.(24);
+    },
+    finish:won=>this.finish(won)
+  };
   hud:HTMLElement;hint:HTMLElement;stat:HTMLElement;timer:HTMLElement;
   constructor(private scene:T.Scene,private camera:T.PerspectiveCamera,model:T.Group,clips:T.AnimationClip[],
     private input:Controls,private sound:SoundEngine,private book:RecordBook,el:HTMLElement,private screen:(s:Screen)=>void){
+    this.status=el.querySelector('.ac-grade')!;
+    this.timing=el.querySelector('.ac-timing')!;
+    this.gauge=el.querySelector('.ac-gauge i')!;
     this.tags=el.querySelectorAll('.ac-tag');
     this.hud=el.querySelector('.ac-seeds')!;
     this.hint=el.querySelector('.ac-hint')!;
@@ -79,59 +124,92 @@ export class Arcade {
     const body:Body={obj,kind,index,scale,materials,vx:0,vy:0,vz:0,life:0,flash:0,knocked:false,active:true};
     this.stage.add(obj);this.bodies.push(body);return body;
   }
-  start(mode:number){
+  start(mode:number,playSong=false){
+    this.clear();this.selecting=mode===3&&!playSong;
+    this.course=undefined;this.arena=undefined;this.highway=undefined;
+    this.status.textContent=this.timing.textContent='';
+    this.gauge.style.width='100%';
     release(this.stage);this.stage=new T.Group();this.root.add(this.stage);
     this.bodies=[];this.mode=mode;this.done=false;this.waypoint=null;this.transition=0;
     this.scene.background=null;
-    this.stage.add(scenery(mode,trophies(this.book),this.book.seeds>=30));
+    if(mode!==1)this.stage.add(scenery(mode,trophies(this.book),this.book.seeds>=30));
     this.tags.forEach(tag=>tag.hidden=mode!==0);
-    this.pos.set(mode===3?.94:0,0,[1.3,4,2.2,2][mode]);this.vel.setScalar(0);this.dir.setScalar(0);
-    this.yaw=mode===3?-2.25:mode?PI:0;this.ground=true;this.pound=false;this.peck=1;
-    this.time=this.clock=this.score=this.combo=this.earned=this.fever=this.serial=this.air=this.boost=this.bounce=this.buffer=this.dance=this.stop=this.kick=this.trauma=0;
-    this.lastHit=-10;this.hp=5;this.spawn=.65;this.nextNote=0;
-    this.sound.fever(false);this.beatStart=this.sound.mode(mode)+4*this.sound.beat;
-    this.limit=[0,55,45,37*this.sound.beat][mode];
+    this.pos.set(mode===3?4.46:0,0,[1.3,4,2.2,-.55][mode]);this.vel.setScalar(0);this.dir.setScalar(0);
+    this.yaw=mode===3?-.45:mode?PI:0;this.ground=true;this.pound=false;this.peck=1;
+    this.time=this.clock=this.score=this.combo=this.earned=this.serial=this.air=this.bounce=this.dance=this.stop=this.kick=this.trauma=0;
+    this.lock=this.guard=this.cooldown=this.elapsed=this.spin=this.wind=0;
+    this.lastHit=-10;this.hp=5;
+    this.sound.fever(false);
+    this.limit=0;
     if(!mode){
       for(let i=0;i<3;i++)this.add('cabinet',(i-1)*3.6,0,-2.7,1,i);
       this.add('bell',-4.1,.8,1.35,1.32);
       this.add('gift',4,.72,1.4,1.32);
       this.add('cushion',-2.1,.24,3.35,1.45);
     }else if(mode===1){
-      for(const [x,z,r,y] of islands)this.add('island',x,y,z,r).obj.scale.y=1;
-      for(let i=0;i<4;i++)this.add('ring',[-1,0,.5,0][i],2.05,1.4-i*5,1.21);
-      for(let i=1;i<4;i++)this.add('balloon',islands[i][0],islands[i][3]+1.38,islands[i][1],1.25);
-      this.add('fruit',1,2.35,-16,2);
+      this.course=new Course(this.stage,this.hooks);this.limit=this.course.limit;
     }else if(mode===2){
-      this.add('basket',0,.59,0,1.34);
-      for(let i=0;i<16;i++)this.hide(this.add('enemy',0,0,0,1,i%3));
-    }else{
-      const zone=this.add('ring',0,.085,.82,.86);zone.obj.rotation.x=-PI/2;
-      for(let i=0;i<7;i++)this.hide(this.add(i%3?'seed':'note',0,0,0,.93));
+      this.arena=new Arena(this.stage,this.hooks);
+    }else if(playSong){
+      this.highway=new Highway(this.stage,songs[this.song].notes,(lane,g,d)=>this.judgement(lane,g,d));
+      this.limit=songs[this.song].duration;
     }
+    this.courseTick=performance.now();
+    this.beatStart=this.sound.mode(this.selecting?0:mode,this.song);
     this.focus.set(0,.7,mode===1?2:0);
     this.publish();this.display();
   }
   publish(){
-    this.screen({mode:this.mode,done:this.done,score:this.score,earned:this.earned,lost:this.hp<=0});
+    this.screen({mode:this.mode,done:this.done,score:this.score,earned:this.earned,lost:this.hp<=0,select:this.selecting});
   }
   persist(){this.warning=!saveBook(this.book);}
-  finish(){
+  finish(won:boolean){
     if(this.done)return;
-    this.done=true;this.sound.fever(false);this.sound.play(this.hp?'joy':'hurt');
-    this.persist();this.publish();
+    this.done=true;this.clear();this.sound.stopSong();
+    if(!won)this.hp=0;
+    if(won&&this.course)this.score+=Math.round(Math.max(0,this.limit-this.clock)*50);
+    if(won)this.book.best[this.mode]=Math.max(this.score,this.book.best[this.mode]);
+    this.sound.play(won?'joy':'hurt');this.persist();this.publish();
   }
   clear(){
-    const c=this.input.getState();c.keys.clear();c.hold=false;c.x=c.z=0;this.buffer=0;
+    const c=this.input.getState();c.keys.clear();c.hold=false;c.x=c.z=0;
+    this.buffer=this.queue.peck=this.queue.dash=0;this.pressed.fill(false);
   }
   pause(value:boolean){
-    this.clear();this.paused=value;
-    if(value)this.sound.pause();else this.sound.resume();
+    if(!this.highway)this.clear();
+    this.paused=value;
+    if(!value)this.courseTick=performance.now();
+    if(value){this.persist();this.sound.pause();}else this.sound.resume();
   }
   hide(b:Body){b.obj.visible=b.active=false;b.knocked=false;}
+  audioReady(){return this.sound.available();}
+  private songTime(){return this.sound.now()-this.beatStart-this.offset/1000;}
+  lane(i:number,down:boolean){
+    if(this.done||!this.highway||this.pressed[i]===down)return;
+    if(this.paused){this.pressed[i]=false;return;}
+    this.pressed[i]=down;
+    this.highway.judge.input(i,down,this.songTime());
+  }
+  judgement(i:number,g:number,d:number){
+    const j=this.highway!.judge;
+    this.combo=j.combo;
+    this.status.textContent=verdicts[g];
+    this.timing.textContent=Math.abs(d)>=15||g>0?(d<0?'FAST ':'LATE +')+Math.round(d)+'ms':'';
+    this.timing.dataset.side=d<0?'early':'late';
+    this.feedback=this.sound.now()+.41;
+    this.gauge.style.width=j.life+'%';
+    if(g===3){this.trauma=.48;this.actor.impulse('hit');this.sound.play('hurt');this.spin=0;this.stop=.065;}
+    else{
+      this.score+=[180,115,40][g];this.dance=.24;
+      if(!g){this.spin=.23;this.actor.impulse('flap');}else this.actor.impulse('peck');
+      this.fx.burst(laneX(i),.55,line,g===0?.65:.45,'');
+      if(g<2&&j.combo%4===0){this.earned++;this.book.seeds++;}
+    }
+    if(!j.life)this.finish(false);
+  }
   jump(){
-    if(this.done||this.paused||this.transition)return;
-    if(this.mode===3){this.attack();return;}
-    this.buffer=.15;this.waypoint=null;
+    if(this.done||this.paused||this.transition||this.mode===3)return;
+    this.buffer=bufferTime;this.waypoint=null;
   }
   visit(index:number){
     if(!this.mode&&!this.transition&&!this.paused)this.waypoint=this.bodies[index];
@@ -144,25 +222,30 @@ export class Arcade {
     }
     this.attack();
   }
-  attack(){
-    if(this.done||this.paused||this.transition||this.peck<.195||this.pound)return;
+  attack(kind:'dash'|'peck'='peck'){
+    if(this.done||this.paused||this.transition||this.mode===3)return;
     this.waypoint=null;
-    this.actor.impulse('peck');this.peck=0;
-    if(this.mode===3){this.rhythmHit();return;}
+    this.queue[kind]=bufferTime;
+  }
+  private confirm(){
+    if(this.peck<.195)this.confirmed=true;
+    this.cooldown=0;
+    if(!this.ground&&this.swing==='dash')this.air=0;
+  }
+  private begin(kind:'peck'|'dash',dx:number,dz:number){
+    this.queue[kind]=0;this.swing=kind;this.peck=0;this.confirmed=false;
+    this.strike.id=++this.serial;this.guard=.11;
+    this.actor.impulse('peck');
     const c=this.input.getState();
-    if(!this.ground&&(c.keys.has('KeyS')||c.keys.has('ArrowDown')||c.z>.55||c.hold||c.keys.has('Space'))){
-      this.pound=true;this.vel.set(0,-19,0);this.sound.play('dash');return;
+    if(kind==='peck'&&!this.ground&&(c.hold||c.keys.has('Space'))){
+      this.guard=0;this.pound=true;this.vel.set(0,-19,0);this.sound.play('dash');return;
     }
-    let best=3.65;
-    for(const b of this.bodies){
-      if(!b.active||b.knocked||!['enemy','bell','gift','fruit','balloon','cabinet'].includes(b.kind))continue;
-      const p=b.obj.position,d=hypot(p.x-this.pos.x,p.z-this.pos.z);
-      if(d<best&&Math.abs(this.pos.y+.8-p.y)<2.4){
-        best=d;this.yaw=Math.atan2(p.x-this.pos.x,p.z-this.pos.z);
-      }
-    }
-    this.dir.set(sin(this.yaw),0,cos(this.yaw));this.kick=3.8;
-    this.sound.play('dash');
+    if(dx||dz)this.yaw=Math.atan2(dx,dz);
+    this.dir.set(sin(this.yaw),0,cos(this.yaw));
+    (this.course??this.arena)?.aim(this.pos,this.dir);
+    this.yaw=Math.atan2(this.dir.x,this.dir.z);
+    if(kind==='dash'){this.kick=4;this.sound.play('dash');}
+    else this.sound.play('flap');
   }
   impact(b:Body|null,text:string,power=1){
     const p=b?b.obj.position:this.pos;
@@ -173,24 +256,12 @@ export class Arcade {
     }
     this.fx.burst(p.x,p.y+.45,p.z,power,text);
     this.actor.impulse('hit');
-    this.sound.play(b?.kind==='bell'?'bell':b?.kind==='seed'||b?.kind==='note'?'seed':'hit',this.combo,power);
+    this.sound.play(b?.kind==='bell'?'bell':b?.kind==='seed'?'seed':'hit',this.combo,power);
     navigator.vibrate?.(Math.round(power*13));
   }
-  reward(b:Body,points:number,label:string,power=1){
-    this.combo=this.time-this.lastHit<2.2?this.combo+1:1;this.lastHit=this.time;
-    if(this.mode===2&&this.combo%5===0){this.fever=6;this.sound.fever(true);label='FEVER!';}
-    this.score+=points*(this.fever?2:1);
-    const gain=points>=400?5:1;
-    this.book.seeds+=gain;this.earned+=gain;
-    if(this.mode)this.book.best[this.mode]=Math.max(this.score,this.book.best[this.mode]);
-    this.persist();
-    this.impact(b,this.combo%5===0&&this.mode!==3&&!this.fever?'COMBO x'+this.combo+'!':label,power);
+  collect(b:Body){
+    this.earned++;this.book.seeds++;this.persist();this.impact(b,'+1',.7);
     b.knocked=true;b.life=.38;b.vy=5;
-    if(b.kind==='enemy'){
-      const dx=b.obj.position.x-this.pos.x,dz=b.obj.position.z-this.pos.z;
-      const d=hypot(dx,dz)||1;
-      b.vx=dx/d*13;b.vz=dz/d*13;b.life=.75;b.vy=2;
-    }
   }
   hit(b:Body){
     if(b.knocked||!b.active)return;
@@ -206,14 +277,9 @@ export class Arcade {
         const seed=this.add('seed',p.x,.9,p.z,.72);
         seed.vx=cos(i*PI/3)*2.8;seed.vz=sin(i*PI/3)*2.8;seed.vy=4+i*.25;
       }
-    }else if(b.kind==='enemy')this.reward(b,120,'파바박!',1.2);
-    else if(b.kind==='fruit'||b.kind==='balloon')this.reward(b,b.kind==='fruit'?550:200,'팡!',1.4);
+    }
   }
-  floor(){
-    if(this.mode!==1)return 0;
-    for(const [x,z,r,y] of islands)if(hypot(x-this.pos.x,z-this.pos.z)<r+.12)return y;
-    return -7;
-  }
+  floor(){return this.course?.floor(this.pos)??0;}
   physics(dt:number){
     const {keys,x,z,hold}=this.input.getState(),v=this.vel,p=this.pos;
     let dx=x+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
@@ -231,37 +297,44 @@ export class Arcade {
     }
     const length=Math.max(1,hypot(dx,dz));dx/=length;dz/=length;
     this.coyote=this.ground?.12:Math.max(0,this.coyote-dt);
-    if(this.buffer>0&&!this.pound&&(this.coyote||this.air<3)){
+    const dashing=this.swing==='dash'&&this.peck<.105;
+    this.cooldown-=dt;this.lock-=dt;this.peck+=dt;
+    if(dashing&&this.peck>=.105){
+      v.x=v.z=0;
+      if(this.mode&&!this.confirmed){this.lock=.105;this.cooldown=.45;}
+    }
+    const free=this.lock<=0&&!this.pound;
+    if(free&&this.buffer>0&&this.peck>=.105&&(this.coyote||this.air<3)){
       if(!this.coyote)this.air++;
-      this.buffer=this.coyote=0;this.ground=false;
-      v.y=6.65;this.actor.impulse('flap');this.sound.play('flap');
-      if(this.air===3)this.sound.play('chirp');
-      this.fx.trail(p.x,p.y,p.z,true);
+      this.buffer=this.coyote=0;this.ground=false;this.peck=1;
+      v.y=6.65;this.actor.impulse('flap');this.sound.play('flap');this.fx.trail(p.x,p.y,p.z,true);
     }
-    this.buffer-=dt;
-    const dash=this.peck>=.045&&this.peck<.105&&!this.pound;
+    if(free&&this.cooldown<=0){
+      if(this.queue.dash>0&&this.peck>=.105)this.begin('dash',dx,dz);
+      else if(this.queue.peck>0&&this.peck>=.195)this.begin('peck',dx,dz);
+    }
+    this.buffer-=dt;this.queue.peck-=dt;this.queue.dash-=dt;
+    const dash=this.swing==='dash'&&this.peck<.105&&!this.pound;
     if(!this.pound){
-      const rate=(dx||dz?21:29)*(this.ground?1:.85);
-      v.x=damp(v.x,dx*5.8,rate,dt);v.z=damp(v.z,dz*5.8,rate,dt);
-      if(this.peck>.145&&(dx||dz))this.yaw=Math.atan2(dx,dz);
-      if(dash){v.x=this.dir.x*21;v.z=this.dir.z*21;this.fx.trail(p.x,p.y+.7,p.z,false);}
-      if(this.boost>0){v.z=-9;this.boost-=dt;}
-      v.y=Math.max((hold||keys.has('Space'))?-1.65:-16,v.y-dt*19);
+      if(dash){
+        v.copy(this.dir).multiplyScalar(3/.105);this.fx.trail(p.x,p.y+.6,p.z,false);
+      }else{
+        if(this.lock>0){dx=dz=0;}
+        if(v.x*dx+v.z*dz<-.1)this.fx.trail(p.x,p.y,p.z,true);
+        v.x=approach(v.x,dx*moveSpeed,dt);v.z=approach(v.z,dz*moveSpeed,dt);
+        if(this.peck>=.105&&(dx||dz))this.yaw=Math.atan2(dx,dz);
+        v.y=Math.max((hold||keys.has('Space'))?-1.65:-16,v.y-dt*19);
+      }
     }
-    const old=p.y;
-    p.addScaledVector(v,dt);
-    if(this.mode===2){
+    const old=p.y;p.addScaledVector(v,dt);
+    if(this.arena){
       const r=hypot(p.x,p.z);
       if(r>6){p.x*=6/r;p.z*=6/r;}
     }else{
-      p.x=clamp(p.x,-5.55,5.55);p.z=clamp(p.z,this.mode===1?-18:-3.6,this.mode===1?6.5:4.45);
+      p.x=clamp(p.x,-5.55,5.55);
+      if(!this.course)p.z=clamp(p.z,-3.6,4.45);
     }
     const floor=this.floor();
-    if(p.y<-3.2){
-      const checkpoint=islands.reduce((a,b)=>Math.abs(b[1]-p.z)<Math.abs(a[1]-p.z)?b:a);
-      p.set(checkpoint[0],checkpoint[3],checkpoint[1]);v.setScalar(0);this.pound=false;this.ground=true;this.air=0;
-      this.combo=0;this.sound.play('hurt');return;
-    }
     const landed=p.y<=floor&&old>=floor-.22&&v.y<=0;
     const slam=this.pound&&landed;
     if(landed){
@@ -272,65 +345,24 @@ export class Arcade {
       p.y=floor;v.y=0;this.air=0;this.pound=false;
     }
     this.ground=landed;
-    if(slam||dash)for(const b of this.bodies){
-      const q=b.obj.position;
-      if(Math.abs(q.y-p.y-.7)>2.15)continue;
-      const a=q.x-p.x,c=q.z-p.z;
-      if(hypot(a,c)<(slam?3.4:this.fever?2.6:1.54)&&(slam||a*this.dir.x+c*this.dir.z>-.65)){
-        this.hit(b);if(this.transition)break;
+    if(slam||dash||(!this.pound&&this.peck>=.045&&this.peck<.105)){
+      const s=this.strike;
+      s.kind=slam?'slam':this.swing;s.radius=slam?3.25:strikeRadius(dash);
+      if((this.course??this.arena)?.strike(s))this.confirm();
+      if(!this.mode)for(const b of this.bodies){
+        const q=b.obj.position,a=q.x-p.x,c=q.z-p.z;
+        if(Math.abs(q.y-p.y-.7)<2.15&&hypot(a,c)<(slam?3.25:1.72)&&(slam||a*this.dir.x+c*this.dir.z>-.65)){
+          this.hit(b);if(this.transition)break;
+        }
       }
     }
+    this.arena?.step(dt,p,this.guard);this.guard=Math.max(0,this.guard-dt);
+    this.course?.step(dt,p,v,this.pound);
+
     this.bounce-=dt;
     if(!this.mode&&landed&&this.bounce<=0&&hypot(p.x+2.1,p.z-3.35)<1.05){
       v.y=11;this.ground=false;this.bounce=1.45;this.actor.impulse('flap');this.sound.play('joy');this.fx.burst(p.x,.5,p.z,.8,'퐁!');
     }
-  }
-  rhythmHit(){
-    const now=this.sound.now();
-    const target=this.bodies.find(b=>b.active&&!b.knocked&&b.kind!=='ring'&&Math.abs(now-b.life)<.16);
-    if(target){
-      const perfect=Math.abs(now-target.life)<=.075;
-      this.reward(target,perfect?180:100,perfect?'PERFECT!':'GREAT!',perfect?1.35:.85);
-      this.dance=.36;
-    }else{
-      this.combo=0;this.sound.play('hurt');this.fx.burst(0,1,1,.5,'다시!');
-    }
-  }
-  rhythm(){
-    const now=this.sound.now(),beat=this.sound.beat;
-    this.clock=now-this.beatStart;
-    while(this.nextNote<36&&this.nextNote*beat-this.clock<=beat*4){
-      const b=this.bodies.find(b=>!b.active);
-      if(!b)break;
-      b.active=b.obj.visible=true;b.life=this.beatStart+this.nextNote++*beat;
-      b.obj.scale.setScalar(b.scale);
-    }
-    for(const b of this.bodies){
-      if(!b.active||b.knocked)continue;
-      const p=(b.life-now)/beat;
-      if(b.kind==='ring'){
-        const pulse=Math.exp(-7*((this.clock/beat%1+1)%1));
-        b.obj.scale.setScalar(.86+.12*pulse);
-        this.kick=Math.max(this.kick,pulse*1.75);continue;
-      }
-      if(b.life-now<-.16){
-        this.hide(b);this.combo=0;this.sound.play('hurt');this.fx.burst(0,.5,1,.5,'MISS');
-      }else{
-        b.obj.position.set(0,.56+.21*Math.abs(sin(p*PI)),.82-p*2.45);
-        b.obj.rotation.x=-p*PI;
-      }
-    }
-  }
-  enemies(dt:number){
-    if(this.fever>0&&(this.fever-=dt)<=0){this.fever=0;this.sound.fever(false);}
-    if((this.spawn-=dt)>0)return;
-    const b=this.bodies.find(o=>!o.active);
-    if(!b)return;
-    const angle=this.serial++*2.4;
-    b.obj.position.set(5.7*sin(angle),.55,5.7*cos(angle));
-    b.obj.rotation.set(0,angle+PI,0);b.obj.scale.setScalar(b.scale);
-    b.active=b.obj.visible=true;
-    this.spawn=Math.max(.48,1.28-this.clock*.021);
   }
   objects(dt:number){
     const p=this.pos;
@@ -348,39 +380,13 @@ export class Arcade {
         q.x+=b.vx*dt;q.y+=b.vy*dt;q.z+=b.vz*dt;
         b.vy-=dt*13;b.obj.rotation.z+=dt*8;
         b.obj.scale.setScalar(b.scale*Math.min(1,b.life*4));
-        if(b.kind==='enemy'){
-          q.y=Math.max(.46,q.y);
-          for(const other of this.bodies){
-            if(other.kind==='enemy'&&other.active&&!other.knocked&&q.distanceToSquared(other.obj.position)<1.16){
-              this.reward(other,180,'연쇄!',1.15);
-              other.vx=b.vx;other.vz=b.vz;
-            }
-          }
-        }
-      }else if(b.kind==='enemy'){
-        const r=hypot(q.x,q.z);
-        if(r<1.04){
-          this.hide(b);this.hp--;this.combo=0;this.sound.play('hurt');this.impact(this.bodies[0],'앗!',1.1);
-          if(!this.hp){this.finish();return;}
-        }else{
-          const k=1-dt*(.91+this.clock*.014)/r;
-          q.x*=k;q.z*=k;q.y=.52+.38*Math.abs(sin(this.time*5+r));
-          b.obj.rotation.z=sin(this.time*7+r)*.14;
-        }
-      }else if(this.mode===1){
-        if(b.kind==='ring'){
-          b.obj.rotation.z=this.time;
-          if(d<1.15&&Math.abs(q.y-p.y-.8)<1.22){
-            this.reward(b,150,'부스트!',.85);this.boost=.26;this.air=0;this.vel.y=3;
-          }
-        }else if(b.kind!=='island')b.obj.rotation.z=.14*sin(this.time*3);
       }else if(b.kind==='seed'&&!this.mode){
         b.obj.rotation.y+=dt*4;
         if(q.y>.34||b.vy>0){
           q.x+=b.vx*dt;q.z+=b.vz*dt;q.y=Math.max(.34,q.y+b.vy*dt);b.vy-=dt*14;
           q.x=clamp(q.x,-5.4,5.4);
         }
-        if(d<1.15&&Math.abs(p.y+.5-q.y)<1.3)this.reward(b,0,'+1',.7);
+        if(d<1.15&&Math.abs(p.y+.5-q.y)<1.3)this.collect(b);
       }else if(b.kind==='cabinet'){
         b.obj.scale.y=1+.018*sin(this.time*3+b.index);
         if(d<1.27&&p.y<2.25&&!this.transition){
@@ -393,11 +399,17 @@ export class Arcade {
   display(){
     const write=(el:HTMLElement,s:string)=>{if(el.textContent!==s)el.textContent=s;};
     write(this.hud,String(this.book.seeds));
+    const dash=this.hint.parentElement?.querySelector<HTMLElement>('.ac-dash');
+    if(dash){
+      write(dash,this.cooldown>0?(Math.ceil(this.cooldown*10)/10).toFixed(1)+'초':'대시');
+      dash.toggleAttribute('data-cooling',this.cooldown>0);
+    }
     const b=this.bodies.find(o=>o.kind==='cabinet'&&hypot(o.obj.position.x-this.pos.x,o.obj.position.z-this.pos.z)<2);
-    const hints=['게임기를 톡 누르거나 다가가서 쪼아요','링을 지나 풍선과 황금 열매를 쪼아요','바구니를 지켜요 · 5콤보마다 피버!','씨앗이 원에 닿을 때 쪼아요'];
-    write(this.hint,this.warning?'저장 공간을 확인해 주세요':b?games[b.index+1]+' · 쪼기':this.fever?'피버! 점수 두 배':this.combo>1&&this.time-this.lastHit<1.7&&this.mode?this.combo+' COMBO':hints[this.mode]);
-    write(this.stat,this.mode?(this.mode===2?'체력 '+this.hp+'  ·  ':'')+this.score+'점':'');
-    write(this.timer,this.mode?(this.clock<0?'준비':Math.max(0,Math.ceil(this.limit-this.clock))+'초'):'');
+    const hint=this.course?.hud??this.arena?.hud??(this.mode===3?this.combo+' COMBO':b?games[b.index+1]+' · 쪼기':'게임기를 톡 누르거나 다가가서 쪼아요');
+    write(this.hint,this.warning?'저장 공간을 확인해 주세요':hint);
+    write(this.stat,this.mode?(this.mode===2?'체력 '+this.arena?.hp+'  ·  ':'')+this.score+'점':'');
+    write(this.timer,this.mode===2?Math.floor(this.clock)+'초':this.mode?(this.clock<0?'준비':Math.max(0,Math.ceil(this.limit-this.clock))+'초'):'');
+    if(this.mode===3&&this.sound.now()>this.feedback)this.status.textContent=this.timing.textContent='';
   }
   shopping=false;turntable=-.24;detail=false;
   celebrate(){this.sound.play('joy');this.fx.burst(this.pos.x,1.6,this.pos.z,1,'코디 완료!');}
@@ -417,47 +429,57 @@ export class Arcade {
     for(const b of this.bodies)if(b.flash>0&&(b.flash-=real)<=0){
       for(const m of b.materials){m.emissive.setHex(0);m.emissiveIntensity=1;}
     }
-    const dt=this.stop>0?real*.02:real;
-    this.stop-=real;this.time+=dt;
+    const dt=this.stop>0?real*.02:this.wind>0?real*.36:real;
+    this.stop-=real;this.wind-=real;this.time+=dt;
     if(this.transition>0){
       this.transition-=real;
       if(this.transition<=0){this.start(this.destination);return;}
-    }else{
-      if(this.mode)this.clock=this.sound.now()-this.beatStart+4*this.sound.beat-.2;
-      if(this.mode===3)this.rhythm();
-      if(this.mode===2)this.enemies(dt);
-      const steps=Math.max(1,Math.ceil(dt*100));
+    }else if(this.highway){
+      if(!this.audioReady()){this.finish(false);return;}
+      this.clock=this.songTime();
+      this.highway.render(this.clock,this.speed,this.pressed);
+      if(this.clock>=this.limit+.15)this.finish(true);
+    }else if(!this.selecting){
+      // The time trial counts real play time even when physics has to clamp a slow frame.
+      const now=performance.now();
+      this.elapsed+=this.course?(now-this.courseTick)/1000:real;
+      this.courseTick=now;this.clock=this.elapsed;
+      if(this.course&&this.clock>=this.limit){this.finish(false);return;}
+      const steps=Math.max(1,Math.ceil(dt*200));
       for(let i=0;i<steps&&!this.transition&&!this.done;i++){
-        this.peck+=dt/steps;
-        if(this.mode!==3)this.physics(dt/steps);
-        this.objects(dt/steps);
+        this.physics(dt/steps);
+        if(!this.mode)this.objects(dt/steps);
       }
-      if(this.mode&&(this.clock>=this.limit||this.mode===1&&!this.bodies.some(b=>b.kind==='fruit'&&b.active)))this.finish();
+      if(this.course&&this.elapsed>=this.limit)this.finish(false);
     }
     this.dance=Math.max(0,this.dance-dt);
     const p=this.pos,v=this.vel;
     this.actor.root.position.copy(p);
     if(!this.mode)this.actor.root.position.y+=.065;
-    this.actor.update(dt,v.x,v.y,v.z,this.yaw,Math.min(1,this.dance*4));
+    this.spin=Math.max(0,this.spin-real);
+    if(this.spin)this.actor.root.position.y+=.8*sin(PI*this.spin/.23);
+    this.actor.update(dt,v.x,v.y,v.z,this.yaw+2*PI*this.spin/.23,Math.min(1,this.dance*4));
     const floor=Math.max(-.85,this.floor()),h=clamp(p.y-floor,0,5);
     this.shadow.position.set(p.x,floor+.098,p.z);
     this.shadow.material.opacity=.29-h*.04;this.shadow.scale.set(.6-h*.055,.47-h*.04,1);
     const cam=this.camera;
     const cab=this.transition?this.bodies[this.destination-1].obj.position:null;
     const sky=this.mode===1;
-    const targetX=cab?cab.x:sky?p.x*.68:0;
-    const targetZ=cab?cab.z:sky?p.z-1.7:this.mode===3?-.5:0;
+    const lead=this.swing==='dash'&&this.peck<.105?.8:0;
+    const targetX=cab?cab.x:sky?p.x*.68+lead*this.dir.x:0;
+    const targetZ=cab?cab.z:sky?p.z-1.7+lead*this.dir.z:this.mode===3?-1:0;
     this.focus.x=damp(this.focus.x,targetX,cab?8:7,real);
     this.focus.y=damp(this.focus.y,sky?1.4+Math.max(0,p.y)*.43:.65,7,real);
     this.focus.z=damp(this.focus.z,targetZ,cab?8:7,real);
     this.trauma=Math.max(0,this.trauma-real*3.8);this.kick*=Math.exp(-real*12);
     const shake=this.trauma**2,t=performance.now()*.001;
-    const angle=[.62,.53,.94,.68][this.mode];
-    const width=[13.5,10.8,14,8.8][this.mode];
+    const angle=[.62,.68,.94,.87][this.mode];
+    const width=[13.5,10.8,14,11.4][this.mode];
     const distance=Math.max(12,width/Math.min(1.1,cam.aspect))*(cab?.54+this.transition:1);
     cam.position.set(this.focus.x+.15*shake*sin(t*81),this.focus.y+sin(angle)*distance+.1*shake*sin(t*73),this.focus.z+cos(angle)*distance);
     cam.lookAt(this.focus);cam.rotateZ(.028*shake*sin(t*57));
-    cam.fov=53.13+this.kick;cam.updateProjectionMatrix();
+    const beatZoom=this.highway&&this.clock>0?.55*Math.pow(Math.max(0,cos(2*PI*this.clock*songs[this.song].bpm/60)),6):0;
+    cam.fov=53.13+this.kick-beatZoom;cam.updateProjectionMatrix();
     if(!this.mode&&!cab){
       cam.updateMatrixWorld();
       this.tags.forEach((tag,i)=>{
@@ -471,7 +493,7 @@ export class Arcade {
     this.display();
   }
   dispose(){
-    this.clear();this.actor.dispose();release(this.root);
+    this.persist();this.clear();this.actor.dispose();release(this.root);
     for(const child of [...this.scene.children])release(child);
   }
 }

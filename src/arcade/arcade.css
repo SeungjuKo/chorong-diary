@@ -17,7 +17,6 @@
 .ac-controls button{border:4px solid #fff8eb;border-radius:50%;width:76px;height:76px;font-size:18px;padding:0;text-shadow:0 1px #fff8}
 .ac-controls .ac-jump{margin:0 10px 3px auto;background:linear-gradient(#c3f9e8,#76dfc1);color:#255841;box-shadow:0 6px #479f8a,0 9px 18px #683a5833}
 .ac-controls .ac-hit{margin-bottom:30px;width:85px;height:85px;background:linear-gradient(#ffb6c3,#ff739a);color:#721f46;box-shadow:0 6px #c94c75,0 9px 18px #683a5833}
-.ac-controls .ac-rhythm{margin:0 auto 12px;width:170px;border-radius:50px}
 .ac-hint{bottom:calc(135px + max(22px,env(safe-area-inset-bottom)));font-size:14px;margin:auto;width:fit-content;padding:8px 14px;color:#fff;background:#6d395adb;border-radius:22px}
 .ac-cover{background:#54203655;display:grid;place-items:center;touch-action:pan-y}
 .ac-cover section{background:#fff9ee;border:5px solid white;box-shadow:0 7px #eeb6ad;border-radius:30px;padding:20px 16px;width:92%;max-height:90%;overflow:auto}
@@ -43,3 +42,31 @@
 .arcade .ac-tag:nth-of-type(2){background:#ffe1aa}
 .arcade .ac-tag:nth-of-type(3){background:#eddbff}
 @media(max-height:560px){.ac-title{top:12px}.ac-title h1{display:none}.ac-title div{margin-top:45px}.ac-hint{display:none}.ac-controls{bottom:-10px;scale:.69}}
+.ac-controls .ac-hit{margin-bottom:1px;width:72px;height:72px}
+.ac-controls .ac-jump{width:68px;height:68px;font-size:16px}
+.ac-controls .ac-dash{position:absolute;right:49px;bottom:81px;height:62px;width:69px;font-size:16px;background:#ffde86;color:#7c4330;box-shadow:0 5px #bf805a}
+.arcade:not([data-mode="3"]) .ac-hint{bottom:calc(155px + max(22px,env(safe-area-inset-bottom)))}
+.ac-gauge,.ac-result{display:none}
+.arcade[data-mode="3"] .ac-controls{height:100px;gap:5px;padding:0 10px}
+.ac-controls [data-pad]{width:24%;height:100%;border-radius:24px;font-size:26px;touch-action:none;background:#ff96af;color:#542847;box-shadow:0 6px #ad6479}
+.ac-controls [data-pad="1"]{background:#91ecdb;box-shadow:0 6px #468774}
+.ac-controls [data-pad="2"]{background:#ffdb79;box-shadow:0 6px #b78140}
+.ac-controls [data-pad="3"]{background:#cdb0ff;box-shadow:0 6px #73569a}
+.ac-controls [data-lit]{filter:brightness(1.27);translate:0 4px}
+.arcade[data-mode="3"] .ac-gauge{display:block;position:absolute;top:calc(127px + max(16px,env(safe-area-inset-top)));left:14%;width:72%;height:15px;border-radius:10px;overflow:hidden;background:#85335a;border:3px solid white;pointer-events:none}
+.ac-gauge i{display:block;background:linear-gradient(90deg,#ff9e75,#fcd974,#67eec6);height:100%}
+.arcade[data-mode="3"] .ac-result{display:block;position:absolute;top:35%;text-align:center;left:0;right:0;pointer-events:none;text-shadow:0 2px white,1px 0 white,-1px 0 white,0 -1px white}
+.ac-grade{font-size:24px;color:#a61c61}
+.ac-timing{height:22px;font-size:17px;color:#cb1444}
+.ac-timing[data-side="early"]{color:#134dc7}
+.arcade button.ac-song{width:100%;margin:9px 0;justify-content:space-between;font-size:14px;padding:0 10px}
+.arcade .ac-song span{font-size:12px}
+.arcade .ac-song[aria-pressed=true]{background:#ffdae7;border-color:#df5185}
+.ac-tune{margin:20px 0;display:grid;gap:12px;font-size:14px}
+.ac-tune label{display:flex;justify-content:space-between;align-items:center}
+.ac-tune input{width:55%;accent-color:#d54477;touch-action:pan-y}
+.ac-summary{text-align:center;margin:16px 0}
+.ac-summary span{display:inline-block;width:50%;font-size:14px}
+@media(max-height:680px){.arcade[data-mode="3"] .ac-controls{height:74px}.arcade[data-mode="3"] .ac-gauge{top:125px}}
+
+.ac-controls .ac-dash[data-cooling]{background:#e4cbd9;color:#67455d;box-shadow:0 3px #976f85;font-size:14px}

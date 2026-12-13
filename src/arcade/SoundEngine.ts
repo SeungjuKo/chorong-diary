@@ -1,4 +1,6 @@
-type Effect = 'flap' | 'hit' | 'seed' | 'chirp' | 'joy' | 'hurt' | 'bell' | 'dash' | 'land'
+import { songs } from './songs.ts'
+
+type Effect = 'parry' | 'flap' | 'hit' | 'seed' | 'chirp' | 'joy' | 'hurt' | 'bell' | 'dash' | 'land'
 
 const seeds = [523.25, 587.33, 659.26, 783.99, 880, 1046.5]
 const chords = [
@@ -28,7 +30,11 @@ function makeGraph() {
     mix.connect(master).connect(ctx.destination)
     const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.4), ctx.sampleRate)
     const samples = noise.getChannelData(0)
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    let seed = 1337
+    for (let i = 0; i < samples.length; i++) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+      samples[i] = seed / 2147483648 - 1
+    }
     return { ctx, mix, master, noise }
   } catch (error) {
     void ctx.close().catch(() => {})
@@ -40,13 +46,14 @@ export class SoundEngine {
   beat = 0.55
   private graph?: ReturnType<typeof makeGraph>
   private music?: GainNode
-  private timer?: ReturnType<typeof setInterval>
+  private timer?: ReturnType<typeof setTimeout>
   private paused = false
   private disposed = false
   private elapsed = 0
   private started = seconds()
   private origin = 0
   private step = 0
+  private song = songs[0]
   private track = 0
   private hot = false
 
@@ -54,11 +61,15 @@ export class SoundEngine {
     try {
       this.graph = makeGraph()
     } catch {
-      // Keep the rhythm game playable on devices without Web Audio.
+      // Other games can run on the performance clock without Web Audio.
       return
     }
     this.volume(volume)
     this.resume()
+  }
+
+  available() {
+    return !!this.graph && this.graph.ctx.state !== 'closed'
   }
 
   now() {
@@ -76,7 +87,7 @@ export class SoundEngine {
     if (this.paused) return
     this.elapsed = this.now()
     this.paused = true
-    clearInterval(this.timer)
+    clearTimeout(this.timer)
     this.timer = undefined
     void this.graph?.ctx.suspend().catch(() => {})
   }
@@ -97,7 +108,7 @@ export class SoundEngine {
   }
 
   private release() {
-    clearInterval(this.timer)
+    clearTimeout(this.timer)
     this.timer = undefined
     void this.graph?.ctx.close().catch(() => {})
     this.graph = undefined
@@ -110,16 +121,25 @@ export class SoundEngine {
     this.release()
   }
 
-  mode(mode: number) {
+  stopSong() {
+    clearTimeout(this.timer)
+    this.timer = undefined
+    if (this.music) {
+      this.music.gain.setTargetAtTime(0, this.now(), 0.004)
+      this.music = undefined
+    }
+  }
+
+  mode(mode: number, songIndex = 0) {
+    this.stopSong()
+    this.song = songs[songIndex] ?? songs[0]
     this.track = mode
-    this.beat = [0.72, 0.5, 0.46, 0.55][mode] ?? 0.55
+    this.beat = [0.72, 0.5, 0.46, 60 / this.song.bpm][mode] ?? 0.55
     this.hot = false
     this.step = 0
     const t = this.now()
-    this.origin = t + 0.2
+    this.origin = t + (mode === 3 ? 2.3 : 0.2)
     if (this.graph) {
-      // Fade out already queued notes without cutting off the player's effects.
-      this.music?.gain.setTargetAtTime(0, t, 0.008)
       this.music = this.graph.ctx.createGain()
       this.music.connect(this.graph.mix)
       this.schedule()
@@ -133,8 +153,23 @@ export class SoundEngine {
 
   private schedule() {
     if (!this.music || this.paused) return
-    if (this.timer === undefined) this.timer = setInterval(() => this.schedule(), 30)
+    if (this.timer !== undefined) return
     const t = this.now()
+    // The timer only replenishes the queue. AudioContext owns every onset.
+    if (this.track === 3 && this.step >= this.song.notes.length) return
+    this.timer = setTimeout(() => {
+      this.timer = undefined
+      this.schedule()
+    }, 30)
+    if (this.track === 3) {
+      const notes = this.song.notes
+      while (this.step < notes.length && this.origin + notes[this.step].time < t + 0.2) {
+        const note = notes[this.step++]
+        const at = this.origin + note.time
+        if (at >= t) this.perform(this.music, at, note)
+      }
+      return
+    }
     const eighth = this.beat / 2
     // Skip missed notes after a stall. Each onset stays locked to the game clock.
     this.step = Math.max(this.step, Math.ceil((t - this.origin) / eighth))
@@ -144,14 +179,57 @@ export class SoundEngine {
     }
   }
 
+  private perform(out: GainNode, t: number, note: typeof songs[number]['notes'][number]) {
+    const { lane, pitch, chord, accent, section, time, end, cutoff } = note
+    const room = cutoff - time
+    const drop = section === 'Drop'
+    const gain = drop ? 0.15 : section === 'Intro' || section === 'Outro' ? 0.09 : 0.12
+    const f = hz(pitch)
+    const len = Math.min(room, accent === 'X' ? this.beat * 3 : this.beat * 1.55)
+    this.mallet(out, t, f, gain, len)
+    if (this.song.level !== 'NORMAL') {
+      this.tone(out, t, f * 1.003, gain * 0.55, len, 'triangle')
+    }
+    if (drop) this.tone(out, t, f * 2, 0.035, len * 0.65, 'triangle')
+    if (end) {
+      const duration = end - time
+      const pad = this.graph!.ctx.createGain()
+      pad.gain.setValueAtTime(0, t)
+      pad.gain.linearRampToValueAtTime(0.055, t + 0.04)
+      pad.gain.setValueAtTime(0.055, t + duration - 0.06)
+      pad.gain.linearRampToValueAtTime(0, t + duration)
+      pad.connect(out)
+      for (const key of chord) {
+        const osc = this.graph!.ctx.createOscillator()
+        osc.frequency.value = hz(key)
+        osc.connect(pad)
+        osc.start(t)
+        osc.stop(t + duration)
+      }
+    }
+    // Each key has a percussion voice. X pairs kick and crash, O pairs snare and clap.
+    if (lane === 0) {
+      this.tone(out, t, 166, drop ? 0.36 : 0.25, Math.min(room, 0.21), 'sine', 46)
+      this.tone(out, t, hz(chord[0]), 0.18, Math.min(room, this.beat * 2.4), 'triangle')
+    } else if (lane === 1) {
+      this.air(out, t, 0.24, 1900, Math.min(room, 0.17))
+      this.tone(out, t, 252, 0.11, Math.min(room, 0.12), 'sine', 137)
+    } else if (lane === 2) {
+      this.air(out, t, accent === 'O' ? 0.27 : 0.14, accent === 'O' ? 3200 : 7900,
+        Math.min(room, accent === 'O' ? 0.23 : 0.08))
+    } else {
+      this.air(out, t, accent === 'X' ? 0.37 : 0.15, 5800, Math.min(room, accent === 'X' ? 0.39 : 0.14))
+      this.tone(out, t, hz(chord[0] + 12), 0.13, len, 'triangle')
+    }
+  }
+
   private score(out: GainNode, t: number, step: number) {
     const bar = Math.floor(step / 8)
     const i = step % 8
     const chord = chords[bar % chords.length]
     const note = melody[bar % melody.length][i]
-    const rhythm = this.track === 3
     const arcade = this.track !== 0
-    if (note) this.mallet(out, t, hz(note), rhythm ? 0.045 : 0.075, arcade ? 0.48 : 0.86)
+    if (note) this.mallet(out, t, hz(note), 0.075, arcade ? 0.48 : 0.86)
     if (!arcade || i % 2) {
       const arp = chord[[0, 2, 1, 3, 2, 4, 3, 1][i]]
       this.tone(out, t, hz(arp), 0.046, this.beat * 1.3)
@@ -161,8 +239,7 @@ export class SoundEngine {
       this.tone(out, t, hz(chord[i === 0 ? 0 : 1] - 12), 0.135, this.beat * 1.6, 'triangle')
     }
     if (i % 2 === 0) {
-      this.tone(out, t, 145, rhythm ? 0.24 : 0.13, 0.18, 'sine', 49)
-      if (rhythm) this.mallet(out, t, i === 0 ? 1568 : 1046.5, i === 0 ? 0.17 : 0.12, 0.105)
+      this.tone(out, t, 145, 0.13, 0.18, 'sine', 49)
       if (i % 4 === 2) this.air(out, t, 0.1, 1850, 0.15)
     } else {
       this.air(out, t, 0.065, 6900, 0.065)
@@ -203,7 +280,7 @@ export class SoundEngine {
     band.frequency.value = freq
     band.Q.value = 0.85
     src.connect(band).connect(this.envelope(out, t, gain, len, attack))
-    src.start(t, Math.random() * (noise.duration - len))
+    src.start(t, 0)
     src.stop(t + len)
   }
 
@@ -219,6 +296,12 @@ export class SoundEngine {
     const t = ctx.currentTime
     const p = 0.92 + Math.random() * 0.16
     switch (name) {
+      case 'parry':
+        this.air(mix, t, 0.28, 7500, 0.1)
+        this.tone(mix, t, 1660, 0.13, 0.25, 'sine', 1880)
+        this.tone(mix, t, 4170, 0.08, 0.18)
+        this.tone(mix, t, 5740, 0.05, 0.12)
+        break
       case 'flap':
       case 'dash': {
         const dash = name === 'dash'

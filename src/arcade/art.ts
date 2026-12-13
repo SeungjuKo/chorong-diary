@@ -319,24 +319,21 @@ function garden(b:Clay) {
 }
 
 function concert(b:Clay) {
-  b.box(plum,0,-.351,-2,12,.66,15,.29)
-  b.box(0x9c78cc,0,-.079,-2,11.89,.157,14.88,.076)
-  b.box(0x594b91,0,-.039,-3,3.18,.101,13,.045)
-  b.box(plum,0,2.21,-9.68,12,4.6,.51,.22)
+  b.box(plum,0,-.351,-4,12,.66,19,.29)
+  b.box(0x9c78cc,0,-.079,-4,11.89,.157,18.88,.076)
+  b.box(plum,0,2.21,-13.68,12,4.6,.51,.22)
   for(let i=-10;i<=10;i++) {
     const h=1.18+Math.cos(i*1.6)*.81
-    b.box(colors[Math.abs(i)%3],i*.533,1.23,-9.33,.33,h,.149)
+    b.box(colors[Math.abs(i)%3],i*.533,1.23,-13.33,.33,h,.149)
   }
   for(const s of [-1,1]) {
-    b.box(cream,s*1.58,.025,-3,.094,.061,13)
-    b.hoop(gold,s*3.32,3.144,-9.31,.71,.068)
-    b.star(lemon,s*3.32,3.144,-9.269,.51)
-    for(let i=0;i<12;i++) {
+    b.hoop(gold,s*3.32,3.144,-13.31,.71,.068)
+    b.star(lemon,s*3.32,3.144,-13.269,.51)
+    for(let i=0;i<16;i++) {
       b.box(colors[i%3],s*5.62,.023,4-i*1.12,.36,.106,.894)
-      b.blob(cream,s*1.81,.083,3-i*1.08,.087)
     }
-    for(const z of [-7,-2.85,1.31]) {
-      const x=s*4.23
+    for(const z of [-10,-5,2.52]) {
+      const x=s*4.93
       b.box(plum,x,1.137,z,1.73,2.29,1.18,.181)
       for(const y of [.686,1.711]) {
         const r=y>1?.32:.549
@@ -347,8 +344,7 @@ function concert(b:Clay) {
       b.blob(lemon,x,2.29,z,.288,.22,.288)
     }
   }
-  b.hoop(lemon,.94,.041,2,.69,.05,true)
-  b.star(lemon,0,3.31,-9.31,.881)
+  b.star(lemon,0,3.31,-13.31,.881)
 }
 
 export function scenery(mode:number,trophies:boolean[],decor:boolean):T.Group {
