@@ -58,6 +58,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(todayKey());
   const scrollRef = useRef<HTMLDivElement>(null);
   const [mascot3d] = useMascot3D();
+  const [outfitVersion, setOutfitVersion] = useState(0);
   const [failed3d, setFailed3d] = useState(false);
   const [pets, setPet] = usePets();
   const visible = pets.bird && tab !== 'world';
@@ -112,7 +113,7 @@ export default function App() {
                   >
                     {tab === 'calendar' && <CalendarTab selected={selected} onSelect={setSelected} />}
                     {tab === 'gallery' && <GalleryTab />}
-                    {tab === 'settings' && <SettingsTab pets={pets} onVisibility={setPet} />}
+                    {tab === 'settings' && <SettingsTab onRestore={() => setOutfitVersion(v => v + 1)} pets={pets} onVisibility={setPet} />}
                   </motion.div>
                 </AnimatePresence>
                 {useFlat && <FlatMascot perch={perch} />}
@@ -120,7 +121,7 @@ export default function App() {
             </div>}
             {use3d && (
               <Suspense fallback={null}>
-                <Parrot3D perchId={perch} onFail={() => setFailed3d(true)} />
+                <Parrot3D key={outfitVersion} perchId={perch} onFail={() => setFailed3d(true)} />
               </Suspense>
             )}
             {useFlat && <FlatAction />}

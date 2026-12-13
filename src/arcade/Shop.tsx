@@ -35,8 +35,10 @@ export function Shop({game,seeds,close}:{game:Arcade;seeds:number;close:()=>void
   function leave(next:Outfit){
     game.leaveShop(next);close();
   }
-  function commit(){
-    if(!purchase(looks,seeds)){fail('저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.');return;}
+  const [saving,setSaving]=useState(false);
+  async function commit(){
+    setSaving(true);
+    if(!await purchase(looks,seeds)){setSaving(false);fail('저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.');return;}
     leave(looks.bird);game.celebrate();
   }
   function surprise(){
@@ -47,7 +49,7 @@ export function Shop({game,seeds,close}:{game:Arcade;seeds:number;close:()=>void
     setLook(next);change(0);
   }
   const items=parts[slot].slice(1).map((label,i)=>({label,i,id:slot*8+i})).filter(x=>!ownedOnly||store.owned.has(x.id));
-  return <section className="shop" role="dialog" aria-modal="true" aria-label="아바타 상점">
+  return <section className="shop" inert={saving} role="dialog" aria-modal="true" aria-label="아바타 상점">
     <header><button onClick={()=>leave(store.look)}>취소</button><h2>아바타 상점</h2><strong><i/> {fmt(balance)}</strong></header>
     <div className="shop-turn" aria-label={names[pet]+' 좌우로 끌어 돌려 보기'}
       onPointerDown={e=>{if(e.target===e.currentTarget){drag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId);}}}
@@ -78,8 +80,8 @@ export function Shop({game,seeds,close}:{game:Arcade;seeds:number;close:()=>void
         </button>)}
         {!items.length&&<p>아직 이 부위에 산 옷이 없어요.</p>}
       </div>
-      <footer><div>{error||<>{order.length?'전체 '+order.length+'개 · '+fmt(cost)+' 코인':'추가 비용 없음'}<small> {order.length?'남을 코인 '+fmt(balance-cost):'세 친구가 옷장을 공유해요'}</small></>}</div>
-        <button disabled={cost>balance} onClick={commit}>{changed>1?(order.length?'모두 구매·저장':'모두 저장'):order.length?'구매하고 입기':'코디 저장'}</button></footer>
+      <footer><div>{error||<>{order.length?'전체 '+order.length+'개 · '+fmt(cost)+' 코인':'추가 비용 없음'}<small> {changed?'시착 중 · ':''}{order.length?'남을 코인 '+fmt(balance-cost):'세 친구가 옷장을 공유해요'}</small></>}</div>
+        <button disabled={saving||cost>balance} onClick={commit}>{saving?'저장 중…':changed>1?(order.length?'모두 구매·저장':'모두 저장'):order.length?'구매하고 입기':'코디 저장'}</button></footer>
     </div>
   </section>;
 }

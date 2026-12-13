@@ -5,6 +5,7 @@ import { monthRange, todayKey } from '../lib/date';
 import { readCaptureDate } from '../lib/captureDate';
 import { emptyDay, summarize, type CareSummary } from '../lib/care';
 import type { DayRecord, Photo, Settings } from '../lib/types';
+import { loadCloset } from '../arcade/closet';
 import { mascotBus } from './bus';
 
 export type Gate = 'checking' | 'setup' | 'locked' | 'open' | 'offline';
@@ -89,7 +90,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   // 첫 실행: 캐시를 먼저 보여 주고 인증 상태 확인
   useEffect(() => {
     (async () => {
-      const [cd, cs] = await Promise.all([cachedDays(), cachedSettings()]);
+      const [cd, cs] = await Promise.all([cachedDays(), cachedSettings(), loadCloset()]);
       if (cd.length) setDays(toMap(cd));
       if (cs) setSettings({ ...DEFAULT_SETTINGS, ...cs });
       try {

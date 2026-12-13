@@ -1,3 +1,4 @@
+import { restoreCloset } from '../arcade/closet';
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { ChorongIdleSvg } from '../components/ChorongSvg';
@@ -13,7 +14,8 @@ import type { Pets } from '../state/pets';
 
 const petNames = [['bird', '초롱이'], ['big', '큰 후추'], ['small', '작은 후추']] as const;
 
-export function SettingsTab({ pets, onVisibility }: {
+export function SettingsTab({ pets, onVisibility, onRestore }: {
+  onRestore: () => void;
   pets: Pets;
   onVisibility: (pet: keyof Pets, value: boolean) => void;
 }) {
@@ -82,8 +84,10 @@ export function SettingsTab({ pets, onVisibility }: {
       if (data.photos.length && window.confirm(`백업에 사진 ${data.photos.length}장이 있어요. 클라우드에 다시 올릴까요?\n(이미 올라가 있는 사진은 중복될 수 있어요)`)) {
         await importPhotos(data.photos, setStep);
       }
+      const restored=await restoreCloset(data.closet);
+      if(restored)onRestore();
       await refresh();
-      showToast(`기록 ${merged}일을 합쳤어요`);
+      showToast(`기록 ${merged}일을 합쳤어요${restored?' · 옷장 복원 완료':''}`);
     } catch (e) {
       showToast(e instanceof Error ? e.message : '백업을 불러오지 못했어요.');
     } finally {

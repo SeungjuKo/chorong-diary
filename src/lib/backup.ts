@@ -1,3 +1,4 @@
+import { savedCloset, type SavedCloset } from '../arcade/closet';
 import { api } from './api';
 import { blobToDataUrl, dataUrlToBlob } from './image';
 import { monthRange, shiftMonth } from './date';
@@ -8,6 +9,7 @@ export interface BackupFile {
   version: 1;
   exportedAt: string;
   settings: Settings;
+  closet?: SavedCloset;
   days: DayRecord[];
   photos: { date: string; memo: string; favorite: boolean; type: string; data: string }[];
 }
@@ -46,6 +48,7 @@ export async function exportBackup(days: DayRecord[], settings: Settings, onStep
     settings,
     days,
     photos: out,
+    closet: savedCloset(),
   };
   const blob = new Blob([JSON.stringify(file)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

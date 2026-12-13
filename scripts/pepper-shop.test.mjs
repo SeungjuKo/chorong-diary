@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {closet,orderFor,purchase,spent,bare,price} from '../src/arcade/closet.ts'
 
-test('existing bird wardrobe survives independent pepper purchases and reloads',()=>{
+test('existing bird wardrobe survives independent pepper purchases and reloads',async()=>{
   const data=new Map([['chorong-closet-v1',JSON.stringify({owned:[0],look:[3]})]])
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
     getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)
@@ -15,12 +15,12 @@ test('existing bird wardrobe survives independent pepper purchases and reloads',
   looks.small[2]=19
   assert.deepEqual(orderFor(looks,owned),[17])
   assert.deepEqual(closet().looks.small,bare())
-  assert.equal(purchase(looks,0),true)
+  assert.equal(await purchase(looks,0),true)
   const saved=closet()
   assert.equal(spent(saved.owned),price(0)+price(17))
   assert.deepEqual(saved.looks,looks)
   saved.looks.big=bare()
-  assert.equal(purchase(saved.looks,0),true)
+  assert.equal(await purchase(saved.looks,0),true)
   assert.equal(closet().looks.small[2],19)
   assert.equal(closet().look[0],3)
   assert.deepEqual(orderFor(looks,closet().owned),[])

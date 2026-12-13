@@ -1,3 +1,5 @@
+import {db} from '../lib/db.ts';
+
 export const racks = [
   ['머리','보석 왕관','딸기 베레모','토끼 모자','여름 밀짚모자','마법사 모자','곰돌이 비니','체리 캡','파티 고깔'],
   ['눈','동글 안경','하트 선글라스','별빛 안경','탐험 고글','햇살 선글라스','외알 안경','나비 가면','고양이 안경'],
@@ -23,29 +25,73 @@ export type Looks=Record<Pet,Outfit>;
 export const dogRacks=racks.map((rack,i)=>i===5
   ?['앞다리','별 훈장','꽃 팔찌','하트 패치','줄무늬 밴드','진주 장식','천사 깃털','리본 밴드','보석 브로치']
   :rack);
-export function closet(){
-  const owned=new Set<number>();
-  const looks:Looks={bird:bare(),big:bare(),small:bare()};
+
+export type SavedCloset={owned:number[];look:Outfit;big?:Outfit;small?:Outfit;revision?:number};
+const validId=(v:number)=>Number.isInteger(v)&&v>=0&&v<80;
+function valid(data:unknown):data is SavedCloset{
+  const s=data as SavedCloset;
+  return Array.isArray(s?.owned)&&s.owned.every(validId)&&Array.isArray(s.look)
+    &&[s.look,s.big,s.small].every(a=>a===undefined||(
+      Array.isArray(a)&&a.length<=racks.length&&a.every((v,i)=>
+        v===-1||(validId(v)&&s.owned.includes(i*8+Math.floor(v/10))))))
+    &&(s.revision===undefined||(Number.isSafeInteger(s.revision)&&s.revision>=0));
+}
+
+// Keep the original v1 shape. The in-memory copy is never handed to the preview.
+let cached:SavedCloset|undefined;
+function local():SavedCloset|undefined{
   try{
     const data=JSON.parse(localStorage.getItem(storage)||'null');
-    if(Array.isArray(data?.owned))for(const id of data.owned)if(Number.isInteger(id)&&id>=0&&id<80)owned.add(id);
-    for(const pet of ['bird','big','small'] as const){
-      const saved=pet==='bird'?data?.look:data?.[pet];
-      looks[pet].forEach((_,i)=>{
-        const v=saved?.[i];
-        if(Number.isInteger(v)&&v>=0&&v<80&&owned.has(i*8+Math.floor(v/10)))looks[pet][i]=v;
-      });
-    }
-  }catch{/* A preview is available even if storage is disabled. */}
+    if(valid(data))return data;
+  }catch{/* Try the IndexedDB copy. */}
+}
+function latest(a?:SavedCloset,b?:SavedCloset){
+  if(!a||!b)return a??b;
+  return (a.revision??0)>=(b.revision??0)?a:b;
+}
+function writeLocal(data:SavedCloset){
+  try{localStorage.setItem(storage,JSON.stringify(data));return true;}catch{return false;}
+}
+async function writeDB(data:SavedCloset){
+  try{await db.kv.put({key:storage,value:data});return true;}catch{return false;}
+}
+export async function loadCloset(){
+  let saved:unknown;
+  try{saved=(await db.kv.get(storage))?.value;}catch{/* localStorage may still work. */}
+  const legacy=local();
+  cached=latest(legacy,valid(saved)?saved:undefined);
+  if(!cached)return;
+  if(cached!==legacy)writeLocal(cached);
+  else if(JSON.stringify(cached)!==JSON.stringify(saved))await writeDB(cached);
+}
+export function savedCloset(){return latest(local(),cached);}
+export function closet(){
+  const data=savedCloset();
+  const owned=new Set(data?.owned);
+  const expand=(look?:Outfit)=>bare().map((_,i)=>look?.[i]??-1);
+  const looks:Looks={bird:expand(data?.look),big:expand(data?.big),small:expand(data?.small)};
   return {owned,looks,look:looks.bird};
 }
 export const spent=(items:Iterable<number>)=>Array.from(items).reduce((sum,id)=>sum+price(id),0);
 export const orderFor=(looks:Looks,owned:Set<number>)=>
   [...new Set(Object.values(looks).flatMap(selection))].filter(id=>!owned.has(id));
-export function purchase(looks:Looks,seeds:number){
+async function save(data:SavedCloset){
+  const next={...data,revision:Math.max(Date.now(),(savedCloset()?.revision??0)+1)};
+  const written=writeLocal(next);
+  if(!await writeDB(next)&&!written)return false;
+  cached=next;
+  return true;
+}
+export async function restoreCloset(data:unknown){
+  if(!valid(data)||!data.owned.length||closet().owned.size)return false;
+  if(!await save(data))throw new Error('옷장을 복원하지 못했어요. 저장 공간을 확인해 주세요.');
+  return true;
+}
+export async function purchase(looks:Looks,seeds:number){
   const {owned}=closet();
   for(const id of orderFor(looks,owned))owned.add(id);
   if(spent(owned)>funds(seeds))return false;
   const {bird:look,big,small}=looks;
-  try{localStorage.setItem(storage,JSON.stringify({owned:[...owned],look,big,small}));return true;}catch{return false;}
+  const data={owned:[...owned],look,big,small};
+  return valid(data)&&save(structuredClone(data));
 }
