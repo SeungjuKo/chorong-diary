@@ -691,7 +691,7 @@ export class ParrotController {
     if (this.birdAction === 'seed' || !this.model || this.gesture || !e.isPrimary || e.button !== 0) return;
     if (this.container.style.visibility === 'hidden' || document.querySelector('[role="dialog"]')) return;
     this.swallowClick = false;
-    if ((e.target as Element)?.closest('[role="dialog"],dialog, [data-pepper], input,textarea,select,[aria-modal="true"]')) return;
+    if ((e.target as Element)?.closest('.ac-entry,[role="dialog"],dialog, [data-pepper], input,textarea,select,[aria-modal="true"]')) return;
     const rect = this.container.getBoundingClientRect();
     this.raycaster.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / this.w * 2 - 1,
       1 - (e.clientY - rect.top) / this.h * 2), this.camera);

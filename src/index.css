@@ -367,3 +367,11 @@ main:has(.settings-tab) {
 }
 .world-panel .world-places {flex-wrap:nowrap}
 .world-places button {padding:0 3px;font-size:13px}
+.ac-entry,.world-field button.ac-entry {
+  position:relative;display:flex;align-items:center;justify-content:center;gap:3px;min-height:39px;
+  border:2px solid white;border-radius:24px;padding:0 12px;background:#ffe8ad;
+  color:#82402f;font:15px var(--font-round);box-shadow:0 3px #e59575,0 4px 10px #6534411a
+}
+.ac-entry span {font-size:12px}
+.world-field button.ac-entry {position:absolute;z-index:1;top:calc(68px + env(safe-area-inset-top));left:11px}
+@media(max-width:360px){header h1.font-round{font-size:16px}.ac-entry{padding:0 7px}}

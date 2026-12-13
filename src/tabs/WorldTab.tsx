@@ -6,7 +6,7 @@ import { destinations, names, readTrip, saveTrip, places, counts, moves, skies, 
 const pin=([x,z]:number[])=>({left:(50+x*2.65)+'%',top:(50+z*2.65)+'%'});
 const zones={mountain:'⛰️',park:'🌷',fair:'🎡'};
 const sheets={map:'탐험 지도',tools:'놀이 도구',book:'탐험 수첩'};
-export default function WorldTab({pets,settings}:{pets:Pets;settings:()=>void}){
+export default function WorldTab({pets,settings,enter}:{enter:()=>void;pets:Pets;settings:()=>void}){
   const [trip,setTrip]=useState(readTrip);
   const data=useRef(trip);
   const [friend,pick]=useState<Friend>('all');
@@ -93,6 +93,7 @@ export default function WorldTab({pets,settings}:{pets:Pets;settings:()=>void}){
   const {x,z,angle}=pos.current;
   return <section className="world-screen" aria-label="우리들의 놀이터">
     <div className="world-field">
+      <button className="ac-entry" onClick={enter}>3D 게임방</button>
       <div ref={stage} className="world-stage"/>
       {empty||error?<div className="world-empty">{empty?'함께 놀 친구를 소환해 주세요':error}
         <button onClick={empty?settings:()=>reload(retry+1)}>{empty?'친구 소환하기':'다시 시도'}</button></div>:<>

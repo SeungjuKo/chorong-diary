@@ -1,6 +1,6 @@
 import { PlayProvider, PepperLayer, useBirdPlay } from './components/PepperPlay';
 import { AnimatePresence, motion } from 'framer-motion';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Component, type ReactNode, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Header } from './components/Header';
 import { LockScreen } from './components/LockScreen';
 import { BirdFallback } from './components/BirdFallback';
@@ -18,8 +18,22 @@ import { ChorongIdleSvg } from './components/ChorongSvg';
 import { useMascot3D } from './state/mascotMode';
 
 // three.js 는 무거우니 3D 초롱이를 쓸 때만 따로 불러온다
+import { SoundEngine } from './arcade/SoundEngine';
+import { readBook } from './arcade/records';
+const ArcadeRoom = lazy(() => import('./arcade/ArcadeRoom'));
 const WorldTab = lazy(() => import('./tabs/WorldTab'));
 const Parrot3D = lazy(() => import('./components/Parrot3D'));
+
+class GameBoundary extends Component<{children:ReactNode;exit:()=>void;sound:SoundEngine}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  componentDidCatch(){this.props.sound.dispose();}
+  render(){
+    if(this.state.failed)return <div className="m-auto p-6 text-center font-round">게임방을 열지 못했어요. WebGL을 확인해 주세요.
+      <button className="ac-entry mx-auto mt-4" onClick={this.props.exit}>돌아가기</button></div>;
+    return this.props.children;
+  }
+}
 
 function FlatMascot({ perch }: { perch: string }) {
   const { bird } = useBirdPlay();
@@ -33,6 +47,13 @@ function FlatAction() {
 
 export default function App() {
   const { gate, toast } = useDiary();
+  const [arcade, setArcade] = useState<{sound:SoundEngine;book:ReturnType<typeof readBook>}|null>(null);
+  function enter(){
+    const book=readBook();
+    setArcade({book,sound:new SoundEngine(book.volume)});
+  }
+  useEffect(()=>()=>arcade?.sound.dispose(),[arcade]);
+  useEffect(()=>{if(gate!=='open')setArcade(null);},[gate]);
   const [tab, setTab] = useState<TabKey>('calendar');
   const [selected, setSelected] = useState<string | null>(todayKey());
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -71,13 +92,15 @@ export default function App() {
         ) : gate !== 'open' ? (
           <LockScreen />
         ) : (
-          <PlayProvider pets={pets} calendar={tab === 'calendar'}>
+          arcade ? <GameBoundary sound={arcade.sound} exit={()=>setArcade(null)}><Suspense fallback={<button className="m-auto font-round" onClick={()=>setArcade(null)}>게임방 준비 중 · 취소</button>}>
+            <ArcadeRoom {...arcade} exit={()=>setArcade(null)}/>
+          </Suspense></GameBoundary> : <PlayProvider pets={pets} calendar={tab === 'calendar'}>
             {tab === 'world' ? (
               <Suspense fallback={<div className="m-auto font-round">놀이터 준비 중…</div>}>
-                <WorldTab pets={pets} settings={() => changeTab('settings')} />
+                <WorldTab enter={enter} pets={pets} settings={() => changeTab('settings')} />
               </Suspense>
             ) : <div ref={scrollRef} className="no-scrollbar relative flex-1 overflow-y-auto overflow-x-hidden">
-              <Header />
+              <Header enter={enter} />
               <main className="relative px-5 pb-36 pt-2">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
