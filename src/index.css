@@ -312,67 +312,58 @@ main:has(.settings-tab) {
 [data-pepper][data-rows="1"] :is(.pepper-actions,.dog-error) { bottom: -44px; }
 
 .world-screen {
-  display:flex;
-  flex-direction:column;
-  min-height:0;
-  flex:1;
+  display:flex;flex-direction:column;min-height:0;flex:1;
   padding-bottom:calc(76px + max(12px,env(safe-area-inset-bottom)));
-  background:var(--color-cream);
+  color:#493541;font:15px var(--font-round);background:#fff8f3;
 }
-.world-places,.world-friends {
-  display:flex;
-  align-items:center;
-  gap:6px;
-  padding:7px 13px;
-  font: 14px var(--font-round);
+.world-field {position:relative;flex:1;overflow:hidden;background:#c8ecfa;user-select:none}
+.world-stage,.world-empty {position:absolute;inset:0}
+.world-empty {display:grid;place-content:center;justify-items:center;gap:16px}
+.world-screen button {
+  display:flex;align-items:center;justify-content:center;gap:4px;padding:0 11px;min-height:42px;
+  background:#fffdf8ed;border:2px solid #fff;border-radius:18px;box-shadow:0 3px 0 #59354520,0 4px 12px #34214114;
+  white-space:nowrap;touch-action:manipulation;
 }
-.world-places button,.world-friends button {
-  flex:1;
-  min-height:39px;
-  border:1.5px solid var(--color-line);
-  background:white;
-  border-radius:24px;
+.world-screen button:active {scale:.96}
+.world-screen button:disabled {opacity:.6}
+.world-bar,.world-friends {display:flex;gap:7px;padding:10px}
+.world-bar {position:absolute;inset:max(2px,env(safe-area-inset-top)) 0 auto;pointer-events:none}
+.world-bar button {pointer-events:auto}
+.world-bar button:first-child {margin-right:auto}
+.world-bar button:nth-last-child(-n+2) {width:42px;padding:0;font-size:20px}
+.world-screen b {color:#ffb21c;text-shadow:0 1px #bf6914;font-size:19px}
+.world-friends button {flex:1;font-size:14px;padding:0 4px;background:white}
+.world-friends button:last-child {flex:0 0 42px;font-size:20px}
+.world-screen button[aria-pressed=true] {background:#d6f7e8;border-color:#6ac59f;color:#205d49}
+.world-field output {position:absolute;bottom:145px;left:50%;translate:-50%;white-space:nowrap;pointer-events:none;background:#302739bf;border-radius:22px;color:white;font-size:14px;padding:9px 14px}
+.world-pad {position:absolute;bottom:20px;left:18px;width:106px;height:106px;border:3px solid #ffffffbf;border-radius:50%;background:#3b405337;display:grid;place-items:center;touch-action:none;box-shadow:inset 0 0 0 12px #ffffff20}
+.world-pad div {width:48px;height:48px;border-radius:50%;background:#fffffff2;box-shadow:0 4px 0 #75577042,inset 0 -5px 0 #f6e7ed;pointer-events:none}
+.world-buttons {position:absolute;bottom:22px;right:16px;display:grid;justify-items:end;gap:10px}
+.world-buttons button {border-radius:26px;padding:0 18px}
+.world-buttons .world-go {background:#da4076;color:white;min-height:50px;font-size:17px;box-shadow:0 4px #992f5db0}
+.world-screen dialog {margin:auto;border-radius:26px;width:min(94vw,398px);max-height:89dvh;color:inherit;background:#fffaf6;box-shadow:0 15px 60px #28172a38}
+.world-screen dialog::backdrop {background:#21183066}
+.world-panel {padding:16px}
+.world-panel header,.world-panel>div {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.world-panel header {font-size:21px;justify-content:space-between;margin-bottom:12px}
+.world-panel button {font-size:14px;flex:auto;padding:0 9px}
+.world-panel header button {flex:0 0 42px}
+.world-panel h3,.world-panel article {margin:16px 0 8px}
+.world-panel p {font:13px/1.6 system-ui;color:#675967;margin-top:9px;word-break:keep-all}
+.world-screen .world-radar,.world-map {
+  position:relative;background:linear-gradient(155deg,#96d9c7,#d5efb2);
+  border:3px solid white;border-radius:24px;aspect-ratio:1;width:min(100%,32dvh);margin:16px auto 0;
 }
-.world-places button[aria-pressed=true] {
-  color:white;
-  background:var(--color-pink);
-  border-color:var(--color-pink);
-  box-shadow:0 3px 0 var(--color-pink-deep);
+.world-screen .world-radar {position:absolute;right:11px;top:calc(50px + env(safe-area-inset-top));width:80px;border-radius:50%;background:#347c70af;border-width:2px}
+.world-radar>*,.world-map>* {position:absolute;translate:-50% -50%}
+.world-radar i {border-radius:50%;background:#ffdb53;width:6px;height:6px}
+.world-radar .portal {background:#c786ff;border:1px solid white;width:9px;height:9px}
+.world-map span,.world-radar span {pointer-events:none;color:#f4417d;text-shadow:0 0 3px white,0 0 4px white}
+.world-map button {min-height:34px;width:34px;font-size:17px}
+@media(max-width:355px){.world-bar button{padding:0 6px;font-size:13px}.world-friends{gap:3px}.world-panel button{font-size:13px}}
+.world-map span,.world-radar span {
+  width:15px;height:17px;background:#ff326e;z-index:2;font-size:0;
+  clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%);
 }
-.world-friends button { font-size:13px; }
-.world-friends button[aria-pressed=true] {
-  background:#def9ea;
-  border-color:#65c8a0;
-  color:#205d49;
-}
-.world-stage {
-  position:relative;
-  flex:1;
-  overflow:hidden;
-  margin:4px 10px;
-  border-radius:26px;
-  box-shadow:0 3px 10px #78355014;
-}
-.world-go,.world-hint {
-  position:absolute;
-  left:50%;
-  transform:translateX(-50%);
-  white-space:nowrap;
-}
-.world-stage .world-go { bottom:12px; min-width:165px; height:46px; font-size:16px; }
-.world-stage .world-go:active { transform:translate(-50%,2px); }
-.world-hint {
-  top:12px;
-  font-size:12px;
-  font-weight:bold;
-  padding:5px 13px;
-  background:#ffffffdc;
-  border-radius:18px;
-  color:#53404b;
-}
-@media (max-height:610px) {
-  .world-screen h1 {font-size:16px;}
-  .world-places,.world-friends {padding-block:3px;}
-  .world-hint {display:none;}
-  .world-stage .world-go {bottom:4px;height:37px;font-size:14px;}
-}
+.world-panel .world-places {flex-wrap:nowrap}
+.world-places button {padding:0 3px;font-size:13px}
