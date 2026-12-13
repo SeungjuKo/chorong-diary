@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {closet,colors,type Outfit} from './closet';
+import {closet,colors,type Outfit} from './closet.ts';
 
 const gold='#ffba30',white='#fff6e5',dark='#473353',red='#fa395a';
 const {PI,sin,cos}=Math;
@@ -81,7 +81,8 @@ export class Wardrobe {
   private nodes:T.Group[][]=[];
   private current:Outfit=[];
   private model:T.Group;
-  constructor(model:T.Group){this.model=model;}
+  private fit?:(slot:number,nodes:T.Group[],value:number)=>void;
+  constructor(model:T.Group,fit?:Wardrobe['fit']){this.model=model;this.fit=fit;}
   dress(look:Outfit){
     look.forEach((value,slot)=>{
       if(this.current[slot]===value)return;
@@ -91,7 +92,7 @@ export class Wardrobe {
       }
       this.current[slot]=value;
       const nodes=this.nodes[slot]=new Array<T.Group>();
-      if(value<0)return;
+      if(value<0){this.fit?.(slot,nodes,value);return;}
       const n=Math.floor(value/10),c=colors[value%10];
       const mount=(bone:string,x:number,y:number,z:number)=>ornament(this.model,bone,x,y,z,c);
       const sides=[-1,1];
@@ -130,6 +131,7 @@ export class Wardrobe {
           node.rotation.y=s*.92;
           if(slot===1){
             loop(0,0,0,40,n===3?11:5);
+            if(this.fit&&n!==5)ball(-s*48,4,0,13,4,4);
             if([1,2,4].includes(n)){
               if(n===4)ball(0,0,1,39,39,6,dark);else jewel(n===1?1:0,0,0,1,41,dark);
               ball(-11,13,13,10,4,3,white,.55);
@@ -247,6 +249,7 @@ export class Wardrobe {
         }
         nodes.push(finish());
       }
+      this.fit?.(slot,nodes,value);
     });
   }
 }

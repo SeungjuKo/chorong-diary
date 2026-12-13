@@ -1,3 +1,5 @@
+import {makePepper} from '../three/pepper';
+import type {Pet,Outfit} from './closet';
 import {Arena} from './arena';
 import {Course} from './course';
 import {songs} from './songs';
@@ -411,14 +413,52 @@ export class Arcade {
     write(this.timer,this.mode===2?Math.floor(this.clock)+'초':this.mode?(this.clock<0?'준비':Math.max(0,Math.ceil(this.limit-this.clock))+'초'):'');
     if(this.mode===3&&this.sound.now()>this.feedback)this.status.textContent=this.timing.textContent='';
   }
+  private pups=new Map<Pet,ReturnType<typeof makePepper>>();
+  private preview?:ReturnType<typeof makePepper>;
+  showOutfit(pet:Pet,look:Outfit){
+    if(this.preview)this.preview.root.visible=false;
+    this.actor.root.visible=pet==='bird';
+    this.preview=undefined;
+    if(pet==='bird'){
+      this.actor.wardrobe.dress(look);
+      return;
+    }
+    let pup=this.pups.get(pet);
+    if(!pup){
+      pup=makePepper(pet==='big');
+      pup.root.scale.setScalar(.018);
+      this.root.add(pup.root);
+      this.pups.set(pet,pup);
+    }
+    this.preview=pup;
+    pup.root.visible=true;
+    pup.wardrobe.dress(look);
+  }
+  leaveShop(look:Outfit){
+    this.showOutfit('bird',look);
+    for(const pup of this.pups.values())release(pup.root);
+    this.pups.clear();
+    this.shopping=this.detail=false;
+    this.stage.visible=true;
+    this.tags.forEach(t=>t.hidden=false);
+  }
   shopping=false;turntable=-.24;detail=false;
   celebrate(){this.sound.play('joy');this.fx.burst(this.pos.x,1.6,this.pos.z,1,'코디 완료!');}
   frame(delta:number){
     if(this.shopping){
       this.actor.root.position.set(0,0,0);
-      this.actor.update(delta,0,0,0,this.turntable,0);
+      if(this.preview){
+        const pup=this.preview;
+        pup.root.rotation.y=this.turntable;
+        pup.animate(performance.now()/1000,0,false);
+        pup.root.position.set(0,0,0);
+        if(this.detail){
+          const face=pup.mouth.getWorldPosition(this.tagPosition);
+          pup.root.position.set(-face.x,1.3-face.y,-face.z);
+        }
+      }else this.actor.update(delta,0,0,0,this.turntable,0);
       this.shadow.position.set(0,.012,0);this.shadow.scale.set(.51,.33,1);this.shadow.material.opacity=.17;
-      this.camera.position.set(0,this.detail?1.66:1.42,this.detail?1.7:3.64);
+      this.camera.position.set(0,this.detail?1.66:1.42,this.detail?(this.preview?2.12:1.7):3.64);
       this.camera.lookAt(0,this.detail?1.47:1.15,0);
       this.camera.fov=44;this.camera.updateProjectionMatrix();
       return;

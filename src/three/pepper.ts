@@ -1,3 +1,5 @@
+import {Wardrobe} from '../arcade/outfit.ts';
+import {closet} from '../arcade/closet.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -111,6 +113,8 @@ export function makePepper(big: boolean) {
   fluff(coat, [0, hip, 0], [width, 16, span + 12], 530, 4);
   ball(ivory, 0, hip + 6, span, width, 21, 15, 0, .18);
   fluff(ivory, [0, hip + 6, span], [width, 21, 15], 440, 5);
+  finish(body);
+  const harness=joint(body);
   // Striped vest follows the ribcage.
   for (let i = -3; i <= 3; i++) {
     const z = 3.15 * i;
@@ -126,7 +130,7 @@ export function makePepper(big: boolean) {
       [s * 12, hip + 6, span + 11], [0, hip, span + 15]]);
   }
   ball(0xffbf54, 0, hip, span + 15, 3.6, 3.6, 1.8);
-  finish(body);
+  finish(harness);
 
   const legs: {joint: THREE.Group, sign: number}[] = [];
   for (const s of [-1, 1]) for (const f of [-1, 1]) {
@@ -238,6 +242,43 @@ export function makePepper(big: boolean) {
     const blink = Math.min(1, .06 + Math.abs((t % 3.73) - 2) * 12);
     for (const eye of eyes) eye.scale.y = lerp(blink, .06, rub);
   }
+  // Map the shared designs to the dog's animated joints, in coat-space units.
+  const wardrobe=new Wardrobe(root,(slot,nodes,value)=>{
+    if(slot===4)harness.visible=value<0;
+    nodes.forEach((node,index)=>{
+      // Foot meshes sit on each bone's origin, so their local x is zero.
+      const sign=slot===7?(index===0?-1:1):Math.sign(node.position.x)||1;
+      const front=legs[sign<0?1:3].joint;
+      function place(parent:THREE.Group,x:number,y:number,z:number,size:number,yaw=0,pitch=0){
+        parent.add(node);
+        node.position.set(x,y,z);
+        node.rotation.set(pitch,yaw,0);
+        node.scale.setScalar(size);
+      }
+      switch(slot){
+        case 0: place(head,0,radius-2,5,big?.135:.16,0,-.12);break;
+        case 1: place(head,sign*(big?8.8:11),.4,depth+4.4,big?.165:.195,sign*.14);break;
+        case 2: place(head,sign*(big?13:16),-7,depth+.45,.115,sign*.34);break;
+        case 3: place(body,0,hip+1,span+1,.112);break;
+        case 4:
+          place(body,0,hip,1,.11);
+          node.scale.set((width+7)/205,.103,(span+20)/241);
+          break;
+        case 5: place(front,sign*4.4,-hip*.61,4.7,.091,sign*.66);break;
+        case 6: place(body,0,hip+22,-6,.11,0,.34);break;
+        case 7:{
+          place(front,0,4-hip,2,.119);
+          const rear=node.clone();
+          legs[sign<0?0:2].joint.add(rear);
+          nodes.push(rear);
+          break;
+        }
+        case 8: place(tail,3,22,-13,.117,Math.PI,.2);break;
+        case 9: place(body,0,51,0,.119);break;
+      }
+    });
+  });
+  wardrobe.dress(closet().looks[big?'big':'small']);
   animate(0, 0, false);
-  return {root, animate, mouth, cheek};
+  return {root, animate, mouth, cheek, wardrobe};
 }

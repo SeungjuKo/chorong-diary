@@ -18,22 +18,34 @@ export const price=(id:number)=>[550,400,250,350,650,350,700,400,300,650][Math.f
 export const selection=(look:Outfit)=>look.flatMap((v,i)=>v<0?[]:[i*8+Math.floor(v/10)]);
 const storage='chorong-closet-v1';
 export const funds=(seeds:number)=>50000+seeds*50;
+export type Pet='bird'|'big'|'small';
+export type Looks=Record<Pet,Outfit>;
+export const dogRacks=racks.map((rack,i)=>i===5
+  ?['앞다리','별 훈장','꽃 팔찌','하트 패치','줄무늬 밴드','진주 장식','천사 깃털','리본 밴드','보석 브로치']
+  :rack);
 export function closet(){
-  const owned=new Set<number>(),look=bare();
+  const owned=new Set<number>();
+  const looks:Looks={bird:bare(),big:bare(),small:bare()};
   try{
     const data=JSON.parse(localStorage.getItem(storage)||'null');
     if(Array.isArray(data?.owned))for(const id of data.owned)if(Number.isInteger(id)&&id>=0&&id<80)owned.add(id);
-    look.forEach((_,i)=>{
-      const v=data?.look?.[i];
-      if(Number.isInteger(v)&&v>=0&&v<80&&owned.has(i*8+Math.floor(v/10)))look[i]=v;
-    });
+    for(const pet of ['bird','big','small'] as const){
+      const saved=pet==='bird'?data?.look:data?.[pet];
+      looks[pet].forEach((_,i)=>{
+        const v=saved?.[i];
+        if(Number.isInteger(v)&&v>=0&&v<80&&owned.has(i*8+Math.floor(v/10)))looks[pet][i]=v;
+      });
+    }
   }catch{/* A preview is available even if storage is disabled. */}
-  return {owned,look};
+  return {owned,looks,look:looks.bird};
 }
 export const spent=(items:Iterable<number>)=>Array.from(items).reduce((sum,id)=>sum+price(id),0);
-export function purchase(look:Outfit,seeds:number){
+export const orderFor=(looks:Looks,owned:Set<number>)=>
+  [...new Set(Object.values(looks).flatMap(selection))].filter(id=>!owned.has(id));
+export function purchase(looks:Looks,seeds:number){
   const {owned}=closet();
-  for(const id of selection(look))owned.add(id);
+  for(const id of orderFor(looks,owned))owned.add(id);
   if(spent(owned)>funds(seeds))return false;
-  try{localStorage.setItem(storage,JSON.stringify({owned:[...owned],look}));return true;}catch{return false;}
+  const {bird:look,big,small}=looks;
+  try{localStorage.setItem(storage,JSON.stringify({owned:[...owned],look,big,small}));return true;}catch{return false;}
 }

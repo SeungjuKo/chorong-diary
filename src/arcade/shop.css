@@ -31,3 +31,9 @@
 .shop footer small{margin-top:4px}
 .shop footer button{min-height:42px;padding:0 16px;font-size:15px}
 @media(max-height:680px){.shop-sheet{gap:6px;padding-top:6px}.shop-parts button,.shop-options button{min-height:28px}.shop header{top:4px}.shop-list button{min-height:77px}.shop-list canvas{width:45px;height:32px}.shop footer{padding-top:4px}.arcade .shop-entry{top:102px}}
+.shop-pets{display:flex;gap:4px;background:#fce1e5;border-radius:22px;padding:3px}
+.shop-pets button{flex:1;background:none;box-shadow:none;border:none;font-size:15px;padding:0;min-height:34px}
+.shop-pets button[aria-pressed=true]{background:#fff;color:#a91e55;box-shadow:0 2px 4px #b047612e}
+.shop-pets span{color:#d82e69}
+@media(max-height:740px){.shop-sheet{gap:5px}.shop-pets button{min-height:28px}}
+@media(max-height:605px){.shop-sheet{overflow-y:auto;touch-action:pan-y}.shop-list{flex:none;min-height:96px;max-height:160px}.shop footer{position:sticky;bottom:0;background:#fff9f3}}
