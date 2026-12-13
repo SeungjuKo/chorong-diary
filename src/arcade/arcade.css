@@ -86,3 +86,8 @@
 .arcade:is([data-mode="4"],[data-mode="6"],[data-mode="8"],[data-mode="10"]){--top:#c2d9ff;--bottom:#c2f2eb}
 .arcade[data-mode="10"] .ac-hit,.arcade[data-mode="6"] .ac-hit{margin-left:auto}
 @media(max-height:680px){.arcade .ac-library{top:102px}.arcade .ac-grid button{min-height:49px;padding:4px 7px}.ac-choice p{min-height:0}}
+
+.ac-shelf .ac-options button{padding:0 6px;font-size:14px;white-space:nowrap}
+@media(max-height:490px){.ac-choice{position:static}}
+.arcade:has(.ac-shelf)>:not(.ac-stage,.ac-cover){visibility:hidden}
+.arcade .ac-cover:has(.ac-shelf){background:#ffe1e47a;backdrop-filter:blur(5px)}
