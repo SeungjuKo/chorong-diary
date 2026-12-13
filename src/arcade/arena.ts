@@ -411,7 +411,12 @@ export class Arena {
       }
       if(this.done)return
     }
-    if(this.wave<3)this.hud=(this.wave+1)+' / 4'
+    if(this.wave<3){
+      const first=this.enemies.find(e=>e.hp&&e.kind==='shield')??this.enemies.find(e=>e.hp)
+      const hint=!first?'다음 적 준비':first.kind==='shield'?'방패 · 급강하':first.kind==='rush'?'돌진 · 패링':first.kind==='gun'?'탄환 · 반사':'파동 · 점프'
+      this.hud=(this.wave+1)+'/4 · '+hint
+      if(!first)this.spawn=Math.min(this.spawn,2.45)
+    }
     // A lethal strike resolves before any lingering projectile in this tick.
     if(this.next<list.length||this.enemies.some(e=>e.hp))this.projectiles(dt,core)
     if(!this.done&&this.next===list.length&&!this.enemies.some(e=>e.hp)){
@@ -421,6 +426,7 @@ export class Arena {
         this.done=true
         this.hooks.finish(true)
       }else{
+        if(this.hp<5){this.hp++;this.hooks.hit(p,'회복 +1',0)}
         this.wave++
         this.next=0
         this.spawn=1.5

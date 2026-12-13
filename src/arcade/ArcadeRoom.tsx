@@ -8,7 +8,7 @@ import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type {PerspectiveCamera} from 'three';
 import {Arcade,controls,release,type Screen,type Controls} from './engine';
-import {games,goals,trophies,type RecordBook} from './records';
+import {games,goals,help,trophies,type RecordBook} from './records';
 import type {SoundEngine} from './SoundEngine';
 import './arcade.css';
 
@@ -45,42 +45,46 @@ function Stage({engine,host,input,sound,book,publish,fail}:Bridge){
   return null;
 }
 const initial:Screen={mode:0,done:false,score:0,earned:0,lost:false};
-const help=[
-  '게임기를 누르면 초롱이가 다가가요. 종과 선물을 쪼고 쿠션 위에서 뛰어 보세요.',
-  '필수 링을 순서대로 지나세요. 추락·레이저·가시 접촉 시 체크포인트로 돌아가며 2초가 추가됩니다. 풍선을 맞히면 공중 행동이 충전돼요.',
-  '붉은 조준선은 옆으로 피하세요. 방패는 뒤에서 대시하거나 급강하로 깨고, 충격파는 점프로 넘으세요. 보스의 경직 게이지를 채워 공격 기회를 만드세요.',
-  'D F J K 네 레인의 판정선에서 누르세요. 긴 노트는 끝에서 떼세요. 빈 입력도 MISS로 처리됩니다.',
-];
+const groups=['','비행','디펜스','리듬','스포츠','스포츠','아케이드','기억력','순발력','배달','슈팅'];
 export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
   const engine=useRef<Arcade|null>(null),host=useRef<HTMLDivElement>(null);
   const [input]=useState(controls);
   const [screen,publish]=useState<Screen|null>(null);
   const [shop,openShop]=useState(false);
   const [menu,setMenu]=useState(false);
+  const [library,browse]=useState(false);
+  const [picked,pick]=useState(4);
   const [error,fail]=useState(false);
   const [volume,setVolume]=useState(book.volume);
   const unmute=useRef(book.volume||.48);
   const {mode,done,score,lost,earned}=screen??initial;
   const [song,setSong]=useState(0);
-  const [speed,setSpeed]=useState(1.4);
-  const [offset,setOffset]=useState(0);
+  const [speed,setSpeed]=useState(book.speed);
+  const [offset,setOffset]=useState(book.offset);
   const selecting=!!screen?.select;
   const judge=engine.current?.highway?.judge;
   const reset=()=>host.current?.dispatchEvent(new Event('arcade-clear'));
   function pause(show:boolean){
+    if(!show)browse(false);
     if(show&&(engine.current?.done||engine.current?.selecting))return;
     if(!engine.current?.highway)reset();
     setMenu(show);engine.current?.pause(show);
   }
   function go(m:number,select=false){
     const a=engine.current;if(!a)return;
-    reset();pause(false);a.song=song;a.speed=speed;a.offset=offset;a.start(m,m===3&&!select);
+    browse(false);reset();pause(false);a.song=song;a.speed=speed;a.offset=offset;a.start(m,m===3&&!select);
   }
   const settings=<div className="ac-tune">
-    <label>배속 {speed.toFixed(1)}×<input type="range" min="1" max="3" step=".2" value={speed} onChange={e=>{setSpeed(+e.target.value);engine.current!.speed=+e.target.value;}}/></label>
-    <label>보정 {offset>0?'+':''}{offset} ms<input type="range" min="-100" max="100" step="1" value={offset} onChange={e=>{setOffset(+e.target.value);engine.current!.offset=+e.target.value;}}/></label>
+    <label>배속 {speed.toFixed(1)}×<input type="range" min="1" max="3" step=".2" value={speed} onChange={e=>{book.speed=+e.target.value;setSpeed(book.speed);engine.current!.speed=+e.target.value;}}/></label>
+    <label>보정 {offset>0?'+':''}{offset} ms<input type="range" min="-100" max="100" step="1" value={offset} onChange={e=>{book.offset=+e.target.value;setOffset(book.offset);engine.current!.offset=+e.target.value;}}/></label>
     <small>늦게 누르는 경우 + 방향으로 조절하세요.</small>
   </div>;
+  function choose(){
+    if(engine.current?.transition)return;
+    if(mode)pick(mode);
+    if(!done)pause(true);
+    browse(true);
+  }
   function change(v:number){
     if(v)unmute.current=v;
     setVolume(v);book.volume=v;sound.volume(v);engine.current?.persist();
@@ -114,6 +118,7 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     <div className="ac-title"><h1>{mode===3?songs[song].name:mode?games[mode]:'초롱이의 3D 게임방'}</h1>
       <div><span className="ac-score"/><span className="ac-timer"/></div>
     </div>
+    {screen&&!mode&&!error&&<button className="ac-library" onClick={choose}>전체 게임 10</button>}
     {screen&&!mode&&!error&&<button className="shop-entry" onClick={()=>{
       const a=engine.current;
       if(!a||a.transition)return;
@@ -126,8 +131,8 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     <div className="ac-result"><div className="ac-timing"/><div className="ac-grade"/></div>
     {screen&&!error&&<div className="ac-controls">
       {mode!==3?<><div className="ac-pad" aria-label="이동"><div/></div>
-        <button className="ac-jump" data-action="jump">날갯짓</button>
-        <button className="ac-hit" data-action="peck">쪼기</button>
+        {mode!==10&&mode!==6&&<button className="ac-jump" data-action="jump">날갯짓</button>}
+        <button className="ac-hit" data-action="peck">{mode===10?'확산탄':mode===6?'강타':'쪼기'}</button>
         <button className="ac-dash" data-action="dash">대시</button>
       </>:['D','F','J','K'].map((k,i)=><button key={k} data-pad={i}>{k}</button>)}
     </div>}
@@ -135,31 +140,52 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
       <h2>리듬 콕콕 · 4 KEY</h2>
       <p>{help[3]}</p>
       {songs.map((track,i)=><button key={track.name} className="ac-song" aria-pressed={i===song} onClick={()=>setSong(i)}>
-        <b>{track.name}</b><span>{track.level} · {track.bpm} BPM</span>
+        <b>{track.name}</b><span>{track.level} · {track.bpm} BPM{book.songs[i]?' · '+book.songs[i]+'점':''}</span>
       </button>)}
       {settings}
       {!engine.current?.audioReady()&&<p>오디오 장치를 사용할 수 없어요. 소리 권한을 확인하고 다시 입장해 주세요.</p>}
       <div className="ac-options"><button onClick={()=>go(0)}>다락방</button><button disabled={!engine.current?.audioReady()} onClick={()=>go(3)}>연주 시작</button></div>
     </section></div>}
-    {(menu||done)&&<div className="ac-cover" role="dialog" aria-modal="true" aria-label="게임 메뉴">
+    {library&&<div className="ac-cover" role="dialog" aria-modal="true" aria-label="전체 게임">
+      <section className="ac-shelf">
+        <h2>게임 고르기 <small>트로피 {trophies(book).filter(Boolean).length} / 10</small></h2>
+        <div className="ac-grid">{games.slice(1).map((label,i)=>
+          <button key={label} data-play={i+1} aria-pressed={picked===i+1} onClick={()=>pick(i+1)}>
+            <small>{String(i+1).padStart(2,'0')} · {groups[i+1]}{book.best[i+1]>=goals[i+1]?' ★':''}</small>
+            <b>{label}</b>
+          </button>)}</div>
+        <div className="ac-choice">
+          <strong>{games[picked]} · 최고 {book.best[picked]}점</strong>
+          <p>{help[picked]}</p>
+          <div className="ac-options">
+            <button onClick={()=>{browse(false);if(!mode)pause(false);}}>뒤로</button>
+            <button data-start={picked} onClick={()=>go(picked,true)}>{picked===3?'곡 고르기':'게임 시작'}</button>
+          </div>
+        </div>
+      </section>
+    </div>}
+    {!library&&(menu||done)&&<div className="ac-cover" role="dialog" aria-modal="true" aria-label="게임 메뉴">
       <section>
         <h2>{done?lost?'STAGE FAILED':games[mode]+' 완료!':'초롱이의 게임 수첩'}</h2>
         {done&&judge&&<div className="ac-summary"><strong>{judge.rank}　{judge.accuracy.toFixed(2)}%　{judge.badge}</strong>
-          <p>최대 콤보 {judge.maxCombo}</p>{verdicts.map((v,i)=><span key={v}>{v} {judge.counts[i]}</span>)}</div>}
+          <p>최대 콤보 {judge.maxCombo}</p>
+          {judge.sampleCount>=5&&<p>평균 {Math.abs(Math.round(judge.bias))}ms {judge.bias<0?'빠름':'늦음'} · 추천 보정 {Math.max(-100,Math.min(100,offset+Math.round(judge.bias)))}ms</p>}{verdicts.map((v,i)=><span key={v}>{v} {judge.counts[i]}</span>)}</div>}
         {mode===3&&!done&&settings}
         {!done&&judge?.holds.some(Boolean)&&<p>롱노트를 놓았다면 계속하기 직후 해당 레인을 다시 누르고 끝에서 떼세요.</p>}
         {done?<p>{score}점　·　황금씨앗 +{earned}　·　최고 {book.best[mode]}점</p>:<>
           <p>{help[mode]}</p>
-          {mode!==3&&<p>WASD 또는 방향키로 이동하고 스페이스로 날갯짓하세요. J는 쪼기, K는 대시입니다. 공중에서 날갯짓을 누른 채 쪼면 급강하합니다. 적중 직전 110ms 안에 쪼거나 대시하면 패링해요.</p>}
+          {mode===10&&<p>방향키나 조이스틱으로 이동하고 대시 중에는 탄을 통과해요.</p>}
+          {mode!==3&&mode<10&&<p>WASD 또는 방향키로 이동하고 J로 쪼고 K로 대시하세요. {mode!==6&&'스페이스로 날갯짓하고 공중에서 누른 채 쪼면 급강하합니다.'}{mode===2&&' 적중 직전 110ms 안에 쪼거나 대시하면 패링해요.'}</p>}
           <div className="ac-volume"><button onClick={()=>change(volume?0:unmute.current)}>{volume?'음소거':'소리 켜기'}</button>
             <input aria-label="음량" type="range" min="0" max="1" step=".01" value={volume} onChange={e=>change(Number(e.target.value))}/></div>
         </>}
-        <h3>트로피 진열대　{trophies(book).filter(Boolean).length} / 3</h3>
+        <button className="ac-choose" onClick={choose}>전체 게임 10종 · 게임 바꾸기</button>
+        <details><summary>트로피 진열대　{trophies(book).filter(Boolean).length} / 10</summary>
         {games.slice(1).map((name,i)=><div className="ac-record" key={name}><span>{name}</span><strong>{book.best[i+1]} / {goals[i+1]} {trophies(book)[i]?'✓':''}</strong></div>)}
-        <p>{book.seeds>=30?'다락방 특별 장식을 열었어요!':'황금씨앗 30개로 다락방 장식을 열어요.'}</p>
+        <p>{book.seeds>=30?'다락방 특별 장식을 열었어요!':'황금씨앗 30개로 다락방 장식을 열어요.'}</p></details>
         <div className="ac-options">
           {mode>0&&<button onClick={()=>go(0)}>다락방</button>}
-          {mode===3?<button onClick={()=>go(3,true)}>곡 선택</button>:<button onClick={exit}>나가기</button>}
+          {mode===3?<button onClick={()=>go(3,true)}>곡 선택</button>:mode&&!done?<button onClick={()=>go(mode)}>재시작</button>:<button onClick={exit}>나가기</button>}
           <button onClick={()=>done?go(mode):pause(false)}>{done?'한 번 더':'계속하기'}</button>
         </div>
       </section>

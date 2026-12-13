@@ -9,6 +9,7 @@ export class Judge {
   indices=[0,0,0,0];
   holds=[false,false,false,false];
   counts=[0,0,0,0];
+  bias=0;sampleCount=0;
   life=100;combo=0;maxCombo=0;total=0;earned=0;extras=0;
   private emit:(lane:number,grade:number,ms:number)=>void;
   constructor(notes:readonly Note[],emit:Judge['emit']){
@@ -26,6 +27,10 @@ export class Judge {
   get badge(){return this.counts[0]===this.total&&!this.extras?'ALL PERFECT':this.maxCombo===this.total&&!this.extras?'FULL COMBO':'';}
   result(i:number,g:number,diff:number){
     if(!this.life)return;
+    if(g<3){
+      this.sampleCount++;
+      this.bias+=(diff-this.bias)/this.sampleCount;
+    }
     this.counts[g]++;
     this.earned+=[1,.75,.35,0][g];
     this.combo=g<2?this.combo+1:0;
@@ -42,7 +47,7 @@ export class Judge {
       const missedHead=n.end!==undefined&&!this.holds[i];
       this.indices[i]++;this.holds[i]=false;
       this.result(i,3,diff);
-      if(missedHead)this.result(i,3,diff);
+      if(missedHead)this.counts[3]++;
     }
   }
   input(i:number,down:boolean,t:number){

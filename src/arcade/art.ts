@@ -10,7 +10,7 @@ const colors = [mint, rose, lilac]
 
 // Bake local transforms and linear vertex colors once. Each toy retains its own
 // material so a hit flash never affects another instance.
-class Clay {
+export class Clay {
   parts: T.BufferGeometry[] = []
   group = new T.Group()
 

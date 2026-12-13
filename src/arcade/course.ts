@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { scenery, toy } from './art'
+import { scenery, toy } from './art.ts'
 import type { Hooks, Strike } from './combat'
 
 const icing = [0x70dfca, 0xff94b0, 0xb799fd]
@@ -182,8 +182,9 @@ export class Course {
     this.time+=dt
     const target=gate.obj.position
     const dx=p.x-target.x, dy=p.y+.75-target.y, dz=p.z-target.z
-    const arrow=Math.abs(dx)>.45?(dx>0?'↖':'↗'):dy>.35?'↓':'↑'
-    this.hud='STAGE '+['1','2','3 EX'][Math.floor(this.next/4)]+' · '+(this.next%4)+'/4 '+arrow
+    const arrow=Math.abs(dx)>.45?(dx>0?'↖':'↗'):'↑'
+    const height=dy>.65?'하강':dy<-.65?'날갯짓':'유지'
+    this.hud='STAGE '+['1','2','3 EX'][Math.floor(this.next/4)]+' · '+(this.next%4)+'/4 '+arrow+' '+Math.max(0,Math.ceil(dz))+'m · '+height
     if(p.y < -3) return this.reset(p,v,'추락')
     if(dz<-.35) return this.reset(p,v,'고리 통과!')
     if(gate.gap && Math.abs(dz)<1.2 && Math.abs(dx)+.26>gate.gap &&
