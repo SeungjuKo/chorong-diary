@@ -1,4 +1,5 @@
 import { Component, createContext, lazy, Suspense, useEffect, useContext, useState, useCallback, type ReactNode } from 'react';
+import type { Pets } from '../state/pets';
 
 const Playground = lazy(() => import('./Playground'));
 export type Play = { big: boolean; small: boolean; snacks: boolean };
@@ -6,7 +7,7 @@ const resting: Play = { big: true, small: true, snacks: false };
 export type Cue = { kind: 'walk' | 'feed' | 'lift' };
 type BirdAction = 'seed' | 'palm' | null;
 const Context = createContext({
-  play: resting, cue: null as Cue | null, signal: (_: Cue | null) => {},
+  showBird: false, play: resting, cue: null as Cue | null, signal: (_: Cue | null) => {},
   bird: null as BirdAction, chooseBird: (_: BirdAction) => {}, finishBird: () => {},
   snacks: () => {}, unavailable: false, fail: () => {},
 });
@@ -24,15 +25,16 @@ export function useBirdPlay() {
   return { bird, finishBird };
 }
 
-export function PlayProvider({ children, calendar }: { children: ReactNode; calendar: boolean }) {
+export function PlayProvider({ children, calendar, pets }: { children: ReactNode; calendar: boolean; pets: Pets }) {
   const [cue, setCue] = useState<Cue | null>(null);
   const [bird, setBird] = useState<BirdAction>(null);
-  const [play, setPlay] = useState(resting);
+  const [showSnacks, setShowSnacks] = useState(false);
+  const play: Play = { big: pets.big, small: pets.small, snacks: showSnacks };
   const [unavailable, setUnavailable] = useState(false);
   const finishBird = useCallback(() => setBird(null), []);
   function chooseBird(action: BirdAction) {
     setCue(null);
-    setPlay(resting);
+    setShowSnacks(false);
     setBird(action);
   }
   useEffect(() => { if (!calendar) chooseBird(null); }, [calendar]);
@@ -43,10 +45,10 @@ export function PlayProvider({ children, calendar }: { children: ReactNode; cale
   function snacks() {
     setBird(null);
     setCue(null);
-    setPlay(old => ({ ...old, snacks:!old.snacks }));
+    setShowSnacks(old => !old);
   }
-  function fail() { setUnavailable(true); setPlay(resting); setCue(null); }
-  return <Context.Provider value={{ play, cue, signal, bird, chooseBird, finishBird, snacks, unavailable, fail }}>{children}</Context.Provider>;
+  function fail() { setUnavailable(true); setShowSnacks(false); setCue(null); }
+  return <Context.Provider value={{ showBird: pets.bird, play, cue, signal, bird, chooseBird, finishBird, snacks, unavailable, fail }}>{children}</Context.Provider>;
 }
 
 function Paw() {
@@ -70,15 +72,17 @@ function SnacksButton() {
 }
 
 export function PepperLayer() {
-  const { play, fail, unavailable, cue, signal, bird, chooseBird } = useContext(Context);
+  const { showBird, play, fail, unavailable, cue, signal, bird, chooseBird } = useContext(Context);
+  const showDogs = play.big || play.small;
+  if (!showBird && !showDogs) return null;
   const lifting = cue?.kind === 'lift';
-  return <div data-pepper className="pointer-events-none absolute inset-x-0 top-[72px] z-[35]">
-    {!unavailable && <PlayBoundary onFail={fail}>
+  return <div data-pepper data-rows={showBird && showDogs ? 2 : 1} className="pointer-events-none absolute inset-x-0 top-[72px] z-[35]">
+    {showDogs && !unavailable && <PlayBoundary onFail={fail}>
       <Suspense fallback={<span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white px-3 py-1 text-sm">준비 중…</span>}>
         <Playground play={play} onFail={fail} cue={cue} signal={signal} />
       </Suspense>
     </PlayBoundary>}
-    <div className="bird-actions absolute inset-x-0 top-full flex justify-center gap-2" role="group" aria-label="초롱이랑 놀기">
+    {showBird && <div className="bird-actions absolute inset-x-0 top-full flex justify-center gap-2" role="group" aria-label="초롱이랑 놀기">
       <button type="button" className="jelly-soft" disabled={bird==='seed'} onClick={() => chooseBird('seed')}>
         <svg width="25" height="25" viewBox="0 0 28 28" aria-hidden>
           <g transform="rotate(33 14 14)" strokeLinecap="round">
@@ -93,8 +97,8 @@ export function PepperLayer() {
           <path d="M13 19Q13 16 16 18Q20 15 20 19L16 23Z" fill="#ec7196"/>
         </svg>쓰다듬기
       </button>
-    </div>
-    {unavailable ? <span role="alert" className="absolute -bottom-24 inset-x-0 text-center text-sm">후추를 보려면 WebGL이 필요해요.</span> :
+    </div>}
+    {showDogs && (unavailable ? <span role="alert" className="dog-error absolute -bottom-24 inset-x-0 text-center text-sm">후추를 보려면 WebGL이 필요해요.</span> :
     <div className="pepper-actions absolute -bottom-24 inset-x-0 flex items-center justify-center gap-1.5 whitespace-nowrap">
       <button type="button" className="walk-bubble jelly-soft" onClick={() => signal({kind:'walk'})}>
         <Paw />산책갈까?
@@ -109,6 +113,6 @@ export function PepperLayer() {
         {lifting ? '간식 내려놓기' : '간식 집어서 들기'}
       </button>
       <SnacksButton />
-    </div>}
+    </div>)}
   </div>;
 }

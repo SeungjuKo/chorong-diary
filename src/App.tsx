@@ -7,7 +7,7 @@ import { BirdFallback } from './components/BirdFallback';
 import { Mascot } from './components/Mascot';
 import { TabBar } from './components/TabBar';
 import { Toast } from './components/ui';
-import { kvGet, kvSet } from './lib/db';
+import { usePets } from './state/pets';
 import { todayKey } from './lib/date';
 import type { TabKey } from './lib/types';
 import { useDiary } from './state/diary';
@@ -18,6 +18,7 @@ import { ChorongIdleSvg } from './components/ChorongSvg';
 import { useMascot3D } from './state/mascotMode';
 
 // three.js 는 무거우니 3D 초롱이를 쓸 때만 따로 불러온다
+const WorldTab = lazy(() => import('./tabs/WorldTab'));
 const Parrot3D = lazy(() => import('./components/Parrot3D'));
 
 function FlatMascot({ perch }: { perch: string }) {
@@ -37,18 +38,8 @@ export default function App() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [mascot3d] = useMascot3D();
   const [failed3d, setFailed3d] = useState(false);
-  const [visible, showPets] = useState(true);
-  const userChanged = useRef(false);
-  useEffect(() => {
-    kvGet<boolean>('pets-visible').then(saved => {
-      if (!userChanged.current) showPets(saved ?? true);
-    });
-  }, []);
-  function setVisible(value: boolean) {
-    userChanged.current = true;
-    showPets(value);
-    void kvSet('pets-visible', value);
-  }
+  const [pets, setPet] = usePets();
+  const visible = pets.bird && tab !== 'world';
   const use3d = visible && mascot3d === true && !failed3d;
   const useFlat = visible && (mascot3d === false || failed3d);
 
@@ -80,8 +71,12 @@ export default function App() {
         ) : gate !== 'open' ? (
           <LockScreen />
         ) : (
-          <PlayProvider calendar={tab === 'calendar'}>
-            <div ref={scrollRef} className="no-scrollbar relative flex-1 overflow-y-auto overflow-x-hidden">
+          <PlayProvider pets={pets} calendar={tab === 'calendar'}>
+            {tab === 'world' ? (
+              <Suspense fallback={<div className="m-auto font-round">놀이터 준비 중…</div>}>
+                <WorldTab pets={pets} settings={() => changeTab('settings')} />
+              </Suspense>
+            ) : <div ref={scrollRef} className="no-scrollbar relative flex-1 overflow-y-auto overflow-x-hidden">
               <Header />
               <main className="relative px-5 pb-36 pt-2">
                 <AnimatePresence mode="wait" initial={false}>
@@ -94,19 +89,19 @@ export default function App() {
                   >
                     {tab === 'calendar' && <CalendarTab selected={selected} onSelect={setSelected} />}
                     {tab === 'gallery' && <GalleryTab />}
-                    {tab === 'settings' && <SettingsTab visible={visible} onVisibility={setVisible} />}
+                    {tab === 'settings' && <SettingsTab pets={pets} onVisibility={setPet} />}
                   </motion.div>
                 </AnimatePresence>
                 {useFlat && <FlatMascot perch={perch} />}
               </main>
-            </div>
+            </div>}
             {use3d && (
               <Suspense fallback={null}>
                 <Parrot3D perchId={perch} onFail={() => setFailed3d(true)} />
               </Suspense>
             )}
             {useFlat && <FlatAction />}
-            {visible && tab === 'calendar' && <PepperLayer />}
+            {(pets.big || pets.small || pets.bird) && tab === 'calendar' && <PepperLayer />}
             <TabBar tab={tab} onChange={changeTab} />
           </PlayProvider>
         )}

@@ -281,3 +281,12 @@ export function MoodStamp({ mood, size = 44 }: { mood: Exclude<Mood, ''>; size?:
     </svg>
   );
 }
+
+export const WorldIcon = (p: P) => <Svg {...p}>
+  <path d="M10 29l6-15 6 15M7 29h18"/>
+  <circle cx="16" cy="14" r="10" fill="#ffebf2"/>
+  <path d="M16 4v20M7 9l18 10M7 19L25 9" strokeWidth="1.4"/>
+  {[[16,4],[7,9],[25,9],[7,19],[25,19],[16,24]].map(([x,y],i)=>
+    <circle key={i} cx={x} cy={y} r="2.8" fill={['#ff9dbb','#a9e7cd','#ffe389'][i%3]} strokeWidth="1.5"/>)}
+  <circle cx="16" cy="14" r="3" fill="#ffcf65"/>
+</Svg>;

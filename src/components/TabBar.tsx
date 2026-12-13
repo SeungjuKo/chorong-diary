@@ -1,10 +1,11 @@
 import { motion } from 'framer-motion';
 import type { TabKey } from '../lib/types';
-import { AlbumIcon, CalendarIcon, KeyIcon } from './icons';
+import { AlbumIcon, CalendarIcon, KeyIcon, WorldIcon } from './icons';
 
 const TABS: { key: TabKey; label: string; Icon: typeof CalendarIcon }[] = [
   { key: 'calendar', label: '달력', Icon: CalendarIcon },
   { key: 'gallery', label: '사진첩', Icon: AlbumIcon },
+  { key: 'world', label: '놀이터', Icon: WorldIcon },
   { key: 'settings', label: '설정', Icon: KeyIcon },
 ];
 

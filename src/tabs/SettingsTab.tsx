@@ -9,10 +9,13 @@ import { exportBackup, importPhotos, mergeDay, readBackup } from '../lib/backup'
 import { db, kvGet, kvSet } from '../lib/db';
 import { perchRef } from '../state/bus';
 import { useDiary } from '../state/diary';
+import type { Pets } from '../state/pets';
 
-export function SettingsTab({ visible, onVisibility }: {
-  visible: boolean;
-  onVisibility: (value: boolean) => void;
+const petNames = [['bird', '초롱이'], ['big', '큰 후추'], ['small', '작은 후추']] as const;
+
+export function SettingsTab({ pets, onVisibility }: {
+  pets: Pets;
+  onVisibility: (pet: keyof Pets, value: boolean) => void;
 }) {
   const [mascot3d, setMascot3d] = useMascot3D();
   const { lock, settings, days, updateDay, showToast, refresh } = useDiary();
@@ -97,18 +100,31 @@ export function SettingsTab({ visible, onVisibility }: {
             <BirdIcon size={24} /> 초롱이와 두 후추
           </span>
         </SectionTitle>
-        <p role="status" className="mb-3 px-1 text-[13px] leading-relaxed text-mute">
-          {visible ? '셋이 함께 달력에 나와 있어요.' : '셋 다 쉬고 있어요.'}
+        <p className="mb-3 px-1 text-[13px] leading-relaxed text-mute">
+          달력과 놀이터에 나올 친구를 골라 주세요. 이 기기에만 저장돼요.
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" disabled={visible} onClick={() => onVisibility(true)}
-            className={`${visible ? 'jelly-soft' : 'jelly'} min-h-11 text-[15px] disabled:opacity-60`}>
-            소환!
-          </button>
-          <button type="button" disabled={!visible} onClick={() => onVisibility(false)}
-            className={`${visible ? 'jelly' : 'jelly-soft'} min-h-11 text-[15px] disabled:opacity-60`}>
-            들어가!
-          </button>
+        <div className="space-y-2">
+          {petNames.map(([key, name]) => (
+            <div key={key} role="group" aria-label={name} className="grid grid-cols-3 items-center gap-2">
+              <div className="pl-1">
+                <span className="font-round text-[14px] text-ink">{name}</span>
+                <span role="status" aria-label={name} className="block text-[12px] text-mute">
+                  {pets[key] ? '나와 있어요' : '쉬고 있어요'}
+                </span>
+              </div>
+              {[true, false].map(value => {
+                const label = value ? '소환!' : '들어가!';
+                const disabled = pets[key] === value;
+                return (
+                  <button key={label} type="button" aria-label={`${name} ${label}`}
+                    disabled={disabled} onClick={() => onVisibility(key, value)}
+                    className={`${disabled ? 'jelly-soft' : 'jelly'} min-h-11 text-[15px] disabled:opacity-60`}>
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </section>
       <section className="card relative p-4">

@@ -39,4 +39,4 @@ export interface Photo {
   metadataUnavailable?: boolean;
 }
 
-export type TabKey = 'calendar' | 'gallery' | 'settings';
+export type TabKey = 'calendar' | 'gallery' | 'world' | 'settings';

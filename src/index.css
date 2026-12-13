@@ -276,16 +276,22 @@ main:has(.settings-tab) {
 }
 
 /* 후추 놀이 버튼 위에서 달력과 사진 기록을 스크롤한다. */
-.app-frame:has(.bird-actions) > .no-scrollbar {
-  margin-bottom: calc(184px + max(12px, env(safe-area-inset-bottom)));
+.app-frame:has(> [data-pepper]) {
+  --play-height: calc(124px + max(12px, env(safe-area-inset-bottom)));
 }
-.app-frame:has(.bird-actions) > [data-pepper] {
-  bottom: calc(176px + max(12px, env(safe-area-inset-bottom)));
+.app-frame:has(> [data-rows="2"]) {
+  --play-height: calc(176px + max(12px, env(safe-area-inset-bottom)));
 }
-.app-frame:has(.bird-actions) main {
+.app-frame:has(> [data-pepper]) > .no-scrollbar {
+  margin-bottom: calc(var(--play-height) + 8px);
+}
+.app-frame:has(> [data-pepper]) > [data-pepper] {
+  bottom: var(--play-height);
+}
+.app-frame:has(> [data-pepper]) main {
   padding-bottom: 1.5rem;
 }
-.app-frame:has(.bird-actions) section:has([data-calendar-day]) {
+.app-frame:has(> [data-pepper]) section:has([data-calendar-day]) {
   margin-bottom: clamp(3.5rem, calc(100dvh - 682px), 12rem);
 }
 
@@ -302,3 +308,71 @@ main:has(.settings-tab) {
 }
 .bird-actions button:first-child { background: #fff3c9; border-color: #f6ce7c; color: #754620; }
 .bird-actions [aria-pressed="true"] { background: #ffd4e2; }
+
+[data-pepper][data-rows="1"] :is(.pepper-actions,.dog-error) { bottom: -44px; }
+
+.world-screen {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  flex:1;
+  padding-bottom:calc(76px + max(12px,env(safe-area-inset-bottom)));
+  background:var(--color-cream);
+}
+.world-places,.world-friends {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:7px 13px;
+  font: 14px var(--font-round);
+}
+.world-places button,.world-friends button {
+  flex:1;
+  min-height:39px;
+  border:1.5px solid var(--color-line);
+  background:white;
+  border-radius:24px;
+}
+.world-places button[aria-pressed=true] {
+  color:white;
+  background:var(--color-pink);
+  border-color:var(--color-pink);
+  box-shadow:0 3px 0 var(--color-pink-deep);
+}
+.world-friends button { font-size:13px; }
+.world-friends button[aria-pressed=true] {
+  background:#def9ea;
+  border-color:#65c8a0;
+  color:#205d49;
+}
+.world-stage {
+  position:relative;
+  flex:1;
+  overflow:hidden;
+  margin:4px 10px;
+  border-radius:26px;
+  box-shadow:0 3px 10px #78355014;
+}
+.world-go,.world-hint {
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  white-space:nowrap;
+}
+.world-stage .world-go { bottom:12px; min-width:165px; height:46px; font-size:16px; }
+.world-stage .world-go:active { transform:translate(-50%,2px); }
+.world-hint {
+  top:12px;
+  font-size:12px;
+  font-weight:bold;
+  padding:5px 13px;
+  background:#ffffffdc;
+  border-radius:18px;
+  color:#53404b;
+}
+@media (max-height:610px) {
+  .world-screen h1 {font-size:16px;}
+  .world-places,.world-friends {padding-block:3px;}
+  .world-hint {display:none;}
+  .world-stage .world-go {bottom:4px;height:37px;font-size:14px;}
+}
