@@ -12,12 +12,12 @@
 .ac-title h1{font-size:22px}
 .ac-title div{display:flex;justify-content:center;gap:18px;margin-top:6px}
 .ac-controls{bottom:max(22px,env(safe-area-inset-bottom));height:118px;align-items:flex-end}
-.ac-pad{width:110px;height:110px;display:grid;place-items:center;border-radius:50%;background:#fff5e992;border:3px solid white;box-shadow:inset 0 4px 5px #aa785955,0 4px 0 #bc687744;pointer-events:auto}
-.ac-pad div{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 35% 25%,white,#ffc4da 45%,#f79abb);box-shadow:0 5px #c35b83,0 9px 12px #89465b44;pointer-events:none}
+.ac-pad{width:min(44%,148px);aspect-ratio:1;touch-action:none;display:grid;place-items:center;border-radius:50%;background:#fff5e992;border:3px solid white;box-shadow:inset 0 4px 5px #aa785955,0 4px 0 #bc687744;pointer-events:auto}
+.ac-pad div{width:49%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 25%,white,#ffc4da 45%,#f79abb);box-shadow:0 5px #c35b83,0 9px 12px #89465b44;pointer-events:none}
 .ac-controls button{border:4px solid #fff8eb;border-radius:50%;width:76px;height:76px;font-size:18px;padding:0;text-shadow:0 1px #fff8}
 .ac-controls .ac-jump{margin:0 10px 3px auto;background:linear-gradient(#c3f9e8,#76dfc1);color:#255841;box-shadow:0 6px #479f8a,0 9px 18px #683a5833}
 .ac-controls .ac-hit{margin-bottom:30px;width:85px;height:85px;background:linear-gradient(#ffb6c3,#ff739a);color:#721f46;box-shadow:0 6px #c94c75,0 9px 18px #683a5833}
-.ac-hint{bottom:calc(135px + max(22px,env(safe-area-inset-bottom)));font-size:14px;margin:auto;width:fit-content;padding:8px 14px;color:#fff;background:#6d395adb;border-radius:22px}
+.ac-hint{bottom:calc(154px + max(22px,env(safe-area-inset-bottom)));font-size:14px;margin:auto;width:fit-content;padding:8px 14px;color:#fff;background:#6d395adb;border-radius:22px}
 .ac-cover{background:#54203655;display:grid;place-items:center;touch-action:pan-y}
 .ac-cover section{background:#fff9ee;border:5px solid white;box-shadow:0 7px #eeb6ad;border-radius:30px;padding:20px 16px;width:92%;max-height:90%;overflow:auto}
 .ac-cover h2{font-size:21px;text-align:center;color:#be3767}
@@ -91,3 +91,7 @@
 @media(max-height:490px){.ac-choice{position:static}}
 .arcade:has(.ac-shelf)>:not(.ac-stage,.ac-cover){visibility:hidden}
 .arcade .ac-cover:has(.ac-shelf){background:#ffe1e47a;backdrop-filter:blur(5px)}
+.arcade .ac-tag[data-game="0"]{background:#ff4478;color:white}
+.arcade .ac-tag[data-game]{padding:0 12px;font-size:12px}
+.arcade .ac-grid [data-play="11"]{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;min-height:43px;background:#ffcd6f;color:#71254f}
+.arcade .ac-grid [data-play="11"][aria-pressed=true]{background:#baf2e6}

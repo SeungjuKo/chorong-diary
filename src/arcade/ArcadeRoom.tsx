@@ -1,7 +1,7 @@
 import {songs} from './songs';
 import {listen} from './inputs';
 import {verdicts} from './judge';
-import {useEffect,useRef,useState,type RefObject} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState,type RefObject} from 'react';
 import {Shop} from './Shop';
 import {catalog} from './catalog';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
@@ -12,6 +12,7 @@ import {games,goals,help,trophies,type RecordBook} from './records';
 import type {SoundEngine} from './SoundEngine';
 import './arcade.css';
 
+const Dash=lazy(()=>import('./chorong-dash/Dash'));
 type Session={sound:SoundEngine;book:RecordBook};
 type Bridge=Session&{engine:RefObject<Arcade|null>;host:RefObject<HTMLDivElement|null>;input:Controls;publish:(s:Screen)=>void;fail:()=>void};
 function Stage({engine,host,input,sound,book,publish,fail}:Bridge){
@@ -24,7 +25,7 @@ function Stage({engine,host,input,sound,book,publish,fail}:Bridge){
       if(closed||!host.current){release(data.scene);return;}
       try{
         engine.current=new Arcade(scene,camera as PerspectiveCamera,data.scene,data.animations,input,sound,book,host.current,publish);
-        engine.current.pause(true);
+        if(document.hidden)engine.current.pause(true);
       }catch(error){console.error(error);release(data.scene);loadFail();}
     },undefined,loadFail);
     return ()=>{
@@ -45,14 +46,15 @@ function Stage({engine,host,input,sound,book,publish,fail}:Bridge){
   return null;
 }
 const initial:Screen={mode:0,done:false,score:0,earned:0,lost:false};
-const groups=['','비행','디펜스','리듬','스포츠','스포츠','아케이드','기억력','순발력','배달','슈팅'];
+const groups=['','비행','디펜스','리듬','스포츠','스포츠','아케이드','기억력','순발력','배달','슈팅','2.5D 리듬 난투'];
 export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
   const engine=useRef<Arcade|null>(null),host=useRef<HTMLDivElement>(null);
   const [input]=useState(controls);
   const [screen,publish]=useState<Screen|null>(null);
+  const [dash,showDash]=useState(false);
   const [shop,openShop]=useState(false);
   const [menu,setMenu]=useState(false);
-  const [library,browse]=useState(true);
+  const [library,browse]=useState(false);
   const [picked,pick]=useState(1);
   const [error,fail]=useState(false);
   const [volume,setVolume]=useState(book.volume);
@@ -70,7 +72,19 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     if(!engine.current?.highway)reset();
     setMenu(show);engine.current?.pause(show);
   }
+  function enterDash(){
+    const a=engine.current;
+    if(!a)return;
+    reset();sound.fadeToDash();a.pause(true);a.clear();
+    setMenu(false);browse(false);showDash(true);
+  }
+  function exitDash(){
+    const a=engine.current;
+    if(!a)return;
+    a.start(0);a.pause(true);pick(11);browse(true);showDash(false);
+  }
   function go(m:number,select=false){
+    if(m===11)return enterDash();
     const a=engine.current;if(!a)return;
     browse(false);reset();pause(false);a.song=song;a.speed=speed;a.offset=offset;a.start(m,m===3&&!select);
   }
@@ -97,6 +111,10 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     setVolume(v);book.volume=v;sound.volume(v);engine.current?.persist();
   }
   useEffect(()=>{
+    if(engine.current)engine.current.enterDash=enterDash;
+  });
+  useEffect(()=>{
+    if(dash)return;
     const events=new AbortController(),opts={signal:events.signal};
     host.current?.addEventListener('pointerup',e=>{
       const button=(e.target as Element).closest('button');
@@ -107,16 +125,17 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     const unbind=listen(host.current!,()=>engine.current,input,pause);
     document.addEventListener('visibilitychange',()=>{if(engine.current?.shopping){if(document.hidden)sound.pause();else sound.resume();}else if(document.hidden)pause(true);},opts);
     return ()=>{unbind();events.abort();};
-  },[]);
-  return <div className="arcade" data-mode={mode} data-shop={shop} ref={host} aria-label="초롱이의 3D 게임방">
+  },[dash]);
+  return <>
+    {dash&&<Suspense fallback={<button onClick={exitDash}>초롱 대시 준비 중 · 돌아가기</button>}><Dash book={book} exit={exitDash}/></Suspense>}
+    <div style={dash?{visibility:'hidden',pointerEvents:'none'}:undefined} inert={dash} className="arcade" data-mode={mode} data-shop={shop} ref={host} aria-label="초롱이의 3D 게임방">
     <div className="ac-stage">
-      <Canvas camera={{fov:53.13,near:.1,far:100}} flat dpr={[1,1.65]} gl={{antialias:true,alpha:true}} frameloop={done||menu||selecting||(library&&screen)?'demand':'always'}
+      <Canvas camera={{fov:53.13,near:.1,far:100}} flat dpr={[1,1.65]} gl={{antialias:true,alpha:true}} frameloop={dash||done||menu||selecting||(library&&screen)?'demand':'always'}
         fallback={<p>이 기기에서 WebGL을 열 수 없어요.</p>}>
         <Stage engine={engine} host={host} input={input} sound={sound} book={book} publish={publish} fail={()=>fail(true)}/>
       </Canvas>
     </div>
-    {['하늘 비행','바구니 수비','리듬 파티'].map((label,i)=><button className="ac-tag" key={label}
-      data-game={i}>{label}</button>)}
+    <button className="ac-tag" data-game="0">CHORONG DASH! · 2.5D 리듬 난투</button>
     <div className="ac-top">
       <button onClick={leaveGame} aria-label={mode?'게임 나가기':'게임방 나가기'}>‹ 나가기</button>
       <strong><i className="ac-seed"/><span className="ac-seeds">{book.seeds}</span></strong>
@@ -125,7 +144,7 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     <div className="ac-title"><h1>{mode===3?songs[song].name:mode?games[mode]:'초롱이의 3D 게임방'}</h1>
       <div><span className="ac-score"/><span className="ac-timer"/></div>
     </div>
-    {screen&&!mode&&!error&&<button className="ac-library" onClick={choose}>전체 게임 10</button>}
+    {screen&&!mode&&!error&&<button className="ac-library" onClick={choose}>전체 게임 11</button>}
     {screen&&!mode&&!error&&<button className="shop-entry" onClick={()=>{
       const a=engine.current;
       if(!a||a.transition)return;
@@ -155,7 +174,7 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     </section></div>}
     {library&&screen&&!error&&<div className="ac-cover" role="dialog" aria-modal="true" aria-label="전체 게임">
       <section className="ac-shelf">
-        <h2>초롱이의 게임방 <small>트로피 {trophies(book).filter(Boolean).length} / 10</small></h2>
+        <h2>초롱이의 게임방 <small>트로피 {trophies(book).filter(Boolean).length} / 11</small></h2>
         <div className="ac-grid">{games.slice(1).map((label,i)=>
           <button key={label} data-play={i+1} aria-pressed={picked===i+1} onClick={()=>pick(i+1)}>
             <small>{String(i+1).padStart(2,'0')} · {groups[i+1]}{book.best[i+1]>=goals[i+1]?' ★':''}</small>
@@ -189,8 +208,8 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
           <div className="ac-volume"><button onClick={()=>change(volume?0:unmute.current)}>{volume?'음소거':'소리 켜기'}</button>
             <input aria-label="음량" type="range" min="0" max="1" step=".01" value={volume} onChange={e=>change(Number(e.target.value))}/></div>
         </>}
-        <button className="ac-choose" onClick={choose}>전체 게임 10종 · 게임 바꾸기</button>
-        <details><summary>트로피 진열대　{trophies(book).filter(Boolean).length} / 10</summary>
+        <button className="ac-choose" onClick={choose}>전체 게임 11종 · 게임 바꾸기</button>
+        <details><summary>트로피 진열대　{trophies(book).filter(Boolean).length} / 11</summary>
         {games.slice(1).map((name,i)=><div className="ac-record" key={name}><span>{name}</span><strong>{book.best[i+1]} / {goals[i+1]} {trophies(book)[i]?'✓':''}</strong></div>)}
         <p>{book.seeds>=30?'다락방 특별 장식을 열었어요!':'황금씨앗 30개로 다락방 장식을 열어요.'}</p></details>
         <div className="ac-options">
@@ -200,5 +219,5 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
         </div>
       </section>
     </div>}
-  </div>;
+  </div></>;
 }

@@ -22,7 +22,7 @@ function setup(i){
 test('legacy highest scores, volume and rewards migrate',()=>{
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>JSON.stringify({best:[0,1200,2000,3000],volume:0,seeds:87})}})
   const b=readBook()
-  assert.equal(b.best.length,11)
+  assert.equal(b.best.length,games.length)
   assert.deepEqual(b.best.slice(1,4),[1200,2000,3000])
   assert.equal(trophies(b).filter(Boolean).length,3)
   assert.equal(b.seeds,87);assert.equal(b.volume,0)

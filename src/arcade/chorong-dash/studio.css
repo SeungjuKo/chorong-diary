@@ -1,0 +1,36 @@
+.cdash .cd-studio {
+  width: 100%; height: 100%; padding: 16px; box-sizing: border-box;
+  overflow: auto; overscroll-behavior: contain; color: #783759; font-size: 14px;
+  background: linear-gradient(#fff4fa, #ffe5ed); text-align: center;
+}
+.cdash .cd-studio :is(header, div:not(.cd-track)) {
+  display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 10px;
+}
+.cdash .cd-studio header { justify-content: space-between; font-size: 18px }
+.cdash .cd-studio :is(button,select,label) {
+  border: 1px solid #ffc7dc; padding: 6px; min-height: 44px; flex: 1;
+  border-radius: 14px; background: #fff; box-shadow: 0 2px 0 #f5bbd4;
+  font: inherit; font-weight: bold; font-size: 13px; color: #773255;
+  cursor: pointer; position: relative; touch-action: manipulation;
+}
+.cdash .cd-studio header button { max-width: 64px }
+.cdash .cd-studio button.hot { color: white; background: #c83475 }
+.cdash .cd-studio :disabled { opacity: .5; cursor: default }
+.cdash .cd-studio label { display: grid; place-items: center }
+.cdash .cd-studio label:focus-within { outline: 2px solid #962456 }
+.cdash .cd-studio input[type=file] { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer }
+.cdash .cd-studio input[type=range] { width:100%; height:36px; accent-color:#d7448c }
+.cdash .cd-studio output { min-width: 78px; font-variant-numeric: tabular-nums }
+.cdash .cd-studio small { display:block; line-height:1.6; margin: 12px 0; text-align:left; word-break:keep-all }
+.cdash .cd-studio .cd-track {
+  position:relative; height:76px; border-radius:12px; overflow:hidden;
+  background: repeating-linear-gradient(90deg,#f6cadf 0 1px,transparent 1px 24px) 0 0/48px 100%,
+    linear-gradient(#fff 50%, #fff3f6 50%);
+}
+.cdash .cd-studio .cd-track::after {
+  content:''; position:absolute; inset:0 50%; width:2px; background:#94165388; pointer-events:none
+}
+.cdash .cd-studio .cd-track button {
+  position:absolute; transform:translateX(-50%); width:24px; height:32px; min-height:0;
+  padding:0; background:#ffbddc; border-radius:8px;
+}

@@ -57,6 +57,7 @@ export class Arcade {
   ray=new T.Raycaster();
   tagPosition=new T.Vector3();
   tags:NodeListOf<HTMLButtonElement>;
+  enterDash?:()=>void;
   waypoint:Body|null=null;
   mode=0;done=false;paused=false;time=0;clock=0;limit=0;
   combo=0;lastHit=-10;score=0;hp=5;earned=0;serial=0;
@@ -148,7 +149,7 @@ export class Arcade {
     this.sound.fever(false);
     this.limit=0;
     if(!mode){
-      for(let i=0;i<3;i++)this.add('cabinet',(i-1)*3.6,0,-2.7,1,i);
+      this.add('cabinet',0,0,-2.7,1,3);
       this.add('bell',-4.1,.8,1.35,1.32);
       this.add('gift',4,.72,1.4,1.32);
       this.add('cushion',-2.1,.24,3.35,1.45);
@@ -428,7 +429,7 @@ export class Arcade {
       dash.toggleAttribute('data-cooling',this.cooldown>0);
     }
     const b=this.bodies.find(o=>o.kind==='cabinet'&&hypot(o.obj.position.x-this.pos.x,o.obj.position.z-this.pos.z)<2);
-    const hint=this.extra?.hud??this.comet?.hud??this.course?.hud??this.arena?.hud??(this.mode===3?this.combo+' COMBO':b?games[b.index+1]+' · 쪼기':'게임기를 톡 누르거나 다가가서 쪼아요');
+    const hint=this.extra?.hud??this.comet?.hud??this.course?.hud??this.arena?.hud??(this.mode===3?this.combo+' COMBO':b?games[b.index===3?11:b.index+1]+' · 쪼기':'게임기를 톡 누르거나 다가가서 쪼아요');
     write(this.hint,this.warning?'저장 공간을 확인해 주세요':hint);
     write(this.stat,this.mode?(this.mode===2?'체력 '+this.arena?.hp+'  ·  ':'')+this.score+'점':'');
     if(this.comet){
@@ -499,7 +500,12 @@ export class Arcade {
     this.stop-=real;this.wind-=real;this.time+=dt;
     if(this.transition>0){
       this.transition-=real;
-      if(this.transition<=0){this.start(this.destination);return;}
+      if(this.transition<=0){
+        this.transition=0;
+        if(this.destination===4&&this.enterDash)this.enterDash();
+        else this.start(this.destination);
+        return;
+      }
     }else if(this.highway){
       if(!this.audioReady()){this.finish(false);return;}
       this.clock=this.songTime();
@@ -529,7 +535,7 @@ export class Arcade {
     this.shadow.position.set(p.x,floor+.098,p.z);
     this.shadow.material.opacity=.29-h*.04;this.shadow.scale.set(.6-h*.055,.47-h*.04,1);
     const cam=this.camera;
-    const cab=this.transition?this.bodies[this.destination-1].obj.position:null;
+    const cab=this.transition?this.bodies[0].obj.position:null;
     const sky=this.mode===1;
     const lead=this.swing==='dash'&&this.peck<.105?.8:0;
     const targetX=cab?cab.x:sky?p.x*.68+lead*this.dir.x:0;

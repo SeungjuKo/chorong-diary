@@ -1,3 +1,4 @@
+import {steerStick} from '../lib/stick';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Pets } from '../state/pets';
 import { openWorld, type Friend } from '../three/world';
@@ -84,10 +85,8 @@ export default function WorldTab({pets,settings,enter}:{enter:()=>void;pets:Pets
     const el=e.currentTarget;
     if(e.type==='pointerdown')el.setPointerCapture(e.pointerId);
     if(!el.hasPointerCapture(e.pointerId))return;
-    const r=el.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-    const d=Math.max(28,Math.hypot(x,y));
-    world.current?.pad.set(x/d,y/d);
-    el.firstElementChild!.setAttribute('style','transform:translate('+28*x/d+'px,'+28*y/d+'px)');
+    const {x,z}=steerStick(el,e.clientX,e.clientY);
+    world.current?.pad.set(x,z);
   }
   function action(fn:()=>void){show(null);fn();}
   const {x,z,angle}=pos.current;

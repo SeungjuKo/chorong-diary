@@ -73,7 +73,7 @@ function marquee(b: Clay, index: number) {
   ctx.font='76px Cafe24Ssurround, sans-serif'
   ctx.textAlign='center'
   ctx.textBaseline='middle'
-  ctx.fillText(['하늘 비행','장난감 수비','리듬 파티'][index],256,58,474)
+  ctx.fillText(['하늘 비행','장난감 수비','리듬 파티','CHORONG DASH!'][index],256,58,474)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   const sign = new T.Mesh(new T.PlaneGeometry(1.54,.34),new T.MeshStandardMaterial({map,emissive:0x33291d}))
@@ -83,7 +83,7 @@ function marquee(b: Clay, index: number) {
 }
 
 function cabinet(b:Clay,i:number) {
-  const c=colors[i]
+  const c=i===3?0xff477f:colors[i]
   b.box(plum,0,.13,0,1.87,.26,1.49,.1)
   b.box(c,0,.58,0,1.8,.95,1.4,.14)
   b.box(cream,0,.57,.7,.67,.52,.1)
@@ -101,7 +101,13 @@ function cabinet(b:Clay,i:number) {
   b.blob(rose,-.56,1.35,.75,.15)
   for(let j=0;j<3;j++) b.disc([teal,gold,rose][j],.14+.257*j,1.14,.81-.04*j,.11,.095)
   for(const s of [-1,1]) b.star(lemon,s*.55,1.63,.68,.105)
-  if(i===0) {
+  if(i===3){
+    for(const s of [-1,1]){
+      b.hoop(s===1?mint:rose,s*.21,1.59+s*.17,.73,.18,.05)
+      b.star(lemon,s*.78,2.53,.26,.19)
+      b.box(mint,s*.85,1.52,.56,.07,1,.1)
+    }
+  } else if(i===0) {
     b.hoop(gold,0,1.59,.7,.31,.075)
     b.star(cream,0,1.59,.72,.18)
   } else if(i===1) {

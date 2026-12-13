@@ -47,6 +47,7 @@ export class SoundEngine {
   private graph?: ReturnType<typeof makeGraph>
   private music?: GainNode
   private timer?: ReturnType<typeof setTimeout>
+  private fadeTimer?: ReturnType<typeof setTimeout>
   private paused = false
   private disposed = false
   private elapsed = 0
@@ -76,11 +77,27 @@ export class SoundEngine {
     return this.graph?.ctx.currentTime ?? this.elapsed + (this.paused ? 0 : seconds() - this.started)
   }
 
+  private level = 0
   volume(v: number) {
     const g = this.graph
     if (!g) return
     const level = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0
+    this.level=level
     g.master.gain.setTargetAtTime(level, g.ctx.currentTime, 0.008)
+  }
+
+  fadeToDash() {
+    if (this.paused || !this.graph) { this.pause(); return }
+    this.paused = true
+    this.elapsed = this.now()
+    clearTimeout(this.timer)
+    this.timer = undefined
+    const {ctx,master} = this.graph
+    const gain = master.gain, now = ctx.currentTime
+    gain.cancelScheduledValues(now).setValueAtTime(gain.value,now).linearRampToValueAtTime(0,now+.04)
+    this.fadeTimer = setTimeout(() => {
+      if(this.paused) void ctx.suspend().catch(()=>{})
+    },55)
   }
 
   pause() {
@@ -93,6 +110,13 @@ export class SoundEngine {
   }
 
   resume() {
+    if (this.fadeTimer !== undefined && this.graph) {
+      clearTimeout(this.fadeTimer)
+      this.fadeTimer = undefined
+      const {ctx,master} = this.graph
+      const now=ctx.currentTime
+      master.gain.cancelScheduledValues(now).setValueAtTime(0,now).linearRampToValueAtTime(this.level,now+.06)
+    }
     if (this.disposed) return
     if (this.paused) this.started = seconds()
     this.paused = false
@@ -108,6 +132,7 @@ export class SoundEngine {
   }
 
   private release() {
+    clearTimeout(this.fadeTimer)
     clearTimeout(this.timer)
     this.timer = undefined
     void this.graph?.ctx.close().catch(() => {})

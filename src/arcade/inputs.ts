@@ -1,3 +1,4 @@
+import {steerStick} from '../lib/stick';
 import type {Arcade,Controls} from './engine';
 
 const codes=['KeyD','KeyF','KeyJ','KeyK'];
@@ -52,9 +53,7 @@ export function listen(host:HTMLElement,get:()=>Arcade|null,input:Controls,pause
     action(actions[e.code],e.code,false);
   },opts);
   function steer(e:PointerEvent,pad:HTMLElement){
-    const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,d=Math.max(28,Math.hypot(x,z));
-    input.setState({x:x/d,z:z/d});
-    (pad.firstElementChild as HTMLElement).style.transform='translate('+28*x/d+'px,'+28*z/d+'px)';
+    input.setState(steerStick(pad,e.clientX,e.clientY));
   }
   host.addEventListener('pointerdown',e=>{
     const a=get();
