@@ -399,7 +399,18 @@ export class Arcade {
     write(this.stat,this.mode?(this.mode===2?'체력 '+this.hp+'  ·  ':'')+this.score+'점':'');
     write(this.timer,this.mode?(this.clock<0?'준비':Math.max(0,Math.ceil(this.limit-this.clock))+'초'):'');
   }
+  shopping=false;turntable=-.24;detail=false;
+  celebrate(){this.sound.play('joy');this.fx.burst(this.pos.x,1.6,this.pos.z,1,'코디 완료!');}
   frame(delta:number){
+    if(this.shopping){
+      this.actor.root.position.set(0,0,0);
+      this.actor.update(delta,0,0,0,this.turntable,0);
+      this.shadow.position.set(0,.012,0);this.shadow.scale.set(.51,.33,1);this.shadow.material.opacity=.17;
+      this.camera.position.set(0,this.detail?1.66:1.42,this.detail?1.7:3.64);
+      this.camera.lookAt(0,this.detail?1.47:1.15,0);
+      this.camera.fov=44;this.camera.updateProjectionMatrix();
+      return;
+    }
     if(this.done||this.paused)return;
     const real=Math.min(delta,.05);
     this.fx.update(real);

@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState,type PointerEvent,type RefObject} from 'react';
+import {Shop} from './Shop';
+import {catalog} from './catalog';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type {PerspectiveCamera} from 'three';
@@ -27,7 +29,16 @@ function Stage({engine,host,input,sound,book,publish,fail}:Bridge){
       engine.current?.dispose();engine.current=null;
     };
   },[scene,camera,gl]);
-  useFrame((_,delta)=>engine.current?.frame(Math.min(.05,delta)));
+  const last=useRef('');
+  useFrame((_,delta)=>{
+    if(engine.current?.shopping&&host.current){
+      const item=host.current.querySelector<HTMLCanvasElement>('canvas[data-item]');
+      const key=item?.dataset.item+'-'+item?.dataset.tone+'-'+host.current.querySelectorAll('canvas[data-item]').length;
+      if(item&&last.current!==key)catalog(gl,host.current);
+      last.current=key;
+    }else last.current='';
+    engine.current?.frame(Math.min(.05,delta));
+  });
   return null;
 }
 const initial:Screen={mode:0,done:false,score:0,earned:0,lost:false};
@@ -41,6 +52,7 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
   const engine=useRef<Arcade|null>(null),host=useRef<HTMLDivElement>(null);
   const [input]=useState(controls);
   const [screen,publish]=useState<Screen|null>(null);
+  const [shop,openShop]=useState(false);
   const [menu,setMenu]=useState(false);
   const [error,fail]=useState(false);
   const [volume,setVolume]=useState(book.volume);
@@ -69,6 +81,10 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     window.addEventListener('keydown',e=>{
       const a=engine.current;
       if(!a||e.ctrlKey||e.metaKey||e.altKey)return;
+      if(a.shopping){
+        if(e.code==='Escape')host.current?.querySelector<HTMLButtonElement>('.shop header button')?.click();
+        return;
+      }
       if(e.code==='Escape'&&!e.repeat){pause(!a.paused);return;}
       if(a.paused||a.done||!['KeyW','KeyA','KeyS','KeyD','KeyJ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))return;
       e.preventDefault();if(e.repeat)return;
@@ -78,7 +94,7 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     },opts);
     window.addEventListener('keyup',e=>input.getState().keys.delete(e.code),opts);
     window.addEventListener('blur',()=>engine.current?.clear(),opts);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true);},opts);
+    document.addEventListener('visibilitychange',()=>{if(engine.current?.shopping){if(document.hidden)sound.pause();else sound.resume();}else if(document.hidden)pause(true);},opts);
     return ()=>events.abort();
   },[]);
   function steer(e:PointerEvent<HTMLDivElement>){
@@ -89,7 +105,7 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     input.setState({x:x/d,z:z/d});
     stick.current!.style.transform='translate('+28*x/d+'px,'+28*z/d+'px)';
   }
-  return <div className="arcade" data-mode={mode} ref={host} aria-label="초롱이의 3D 게임방">
+  return <div className="arcade" data-mode={mode} data-shop={shop} ref={host} aria-label="초롱이의 3D 게임방">
     <div className="ac-stage" onPointerDown={e=>{
       const r=e.currentTarget.getBoundingClientRect();
       engine.current?.click(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
@@ -109,6 +125,13 @@ export default function ArcadeRoom({sound,book,exit}:Session&{exit:()=>void}){
     <div className="ac-title"><h1>{mode?games[mode]:'초롱이의 3D 게임방'}</h1>
       <div><span className="ac-score"/><span className="ac-timer"/></div>
     </div>
+    {screen&&!mode&&!error&&<button className="shop-entry" onClick={()=>{
+      const a=engine.current;
+      if(!a||a.transition)return;
+      a.clear();a.shopping=true;a.turntable=-.24;a.stage.visible=false;
+      a.waypoint=null;openShop(true);
+    }}>아바타 상점</button>}
+    {shop&&engine.current&&<Shop game={engine.current} seeds={book.seeds} close={()=>openShop(false)}/>}
     <div className="ac-hint">{error?'3D 화면을 열지 못했어요. 나간 뒤 다시 시도하세요.':'다락방을 열고 있어요…'}</div>
     {screen&&!error&&<div className="ac-controls">
       {mode!==3&&<><div className="ac-pad" aria-label="이동" onPointerDown={steer} onPointerMove={steer} onLostPointerCapture={()=>{

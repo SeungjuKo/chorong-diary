@@ -1,3 +1,5 @@
+import { Wardrobe } from './outfit';
+import { closet } from './closet';
 import * as T from 'three';
 import { ParrotRig } from '../three/parrotRig';
 
@@ -5,6 +7,7 @@ const { sin, cos, exp } = Math;
 const { clamp, damp, smoothstep } = T.MathUtils;
 
 export class ChorongActor {
+  readonly wardrobe:Wardrobe;
   readonly root = new T.Group();
   private readonly rig: ParrotRig;
   private readonly body = new T.Group();
@@ -41,6 +44,8 @@ export class ChorongActor {
         };
       }
     });
+    this.wardrobe=new Wardrobe(model);
+    this.wardrobe.dress(closet().look);
     this.update(0, 0, 0, 0, 0, 0);
   }
 

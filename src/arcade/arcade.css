@@ -3,7 +3,7 @@
 .ac-top,.ac-controls,.ac-title,.ac-hint{position:absolute;left:0;right:0;pointer-events:none;text-align:center}
 .ac-top,.ac-controls{display:flex;align-items:center;justify-content:space-between;padding:0 15px}
 .ac-top{top:max(16px,env(safe-area-inset-top))}
-.arcade button,.ac-top strong{background:#fffaf1;border:2px solid white;border-radius:28px;min-height:43px;padding:0 14px;box-shadow:0 4px #dca294,0 7px 12px #82453026;display:flex;justify-content:center;align-items:center;gap:8px;font-size:15px;pointer-events:auto}
+.arcade button:where(:not(.shop *)),.ac-top strong{background:#fffaf1;border:2px solid white;border-radius:28px;min-height:43px;padding:0 14px;box-shadow:0 4px #dca294,0 7px 12px #82453026;display:flex;justify-content:center;align-items:center;gap:8px;font-size:15px;pointer-events:auto}
 .arcade button,.ac-entry{transition:scale .17s cubic-bezier(.2,2.4,.45,1)}
 .arcade button:active,.ac-entry:active{scale:.92;transition:scale .045s}
 .ac-top strong{background:#ffedb2;color:#743620;font-size:18px}

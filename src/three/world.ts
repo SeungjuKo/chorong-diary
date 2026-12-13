@@ -1,3 +1,4 @@
+import {wearSaved} from '../arcade/outfit';
 import { controls } from './controls';
 import { makeRides } from './rides';
 import { exploration } from './exploration';
@@ -93,6 +94,7 @@ export function openWorld(host:HTMLDivElement,place:Place,pets:Pets,hooks:WorldH
           o.material.emissive.setRGB(.17,.17,.17);
         }
       });
+      wearSaved(gltf.scene);
     },undefined,()=>{if(!disposed)error('초롱이를 불러오지 못했어요. 다시 시도해 주세요.');});
     scene.add(root,shade);
     const x=(i-(keys.length-1)/2)*2.25,z=key==='bird'?4.7:5.9;

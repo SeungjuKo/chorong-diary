@@ -1,3 +1,4 @@
+import {wearSaved} from '../arcade/outfit';
 import { makeSeedMeal } from './seed';
 import { makeHand } from './hand';
 import * as THREE from 'three';
@@ -173,6 +174,7 @@ export class ParrotController {
       this.bird.add(gltf.scene);
       this.bird.scale.setScalar(S);
       this.rig = new ParrotRig(gltf.scene, gltf.animations);
+      wearSaved(gltf.scene);
       if (this.rig.missing.length && import.meta.env.DEV) console.info('[3D] 없는 항목은 절차적 동작으로 대신:', this.rig.missing);
       // 화면 오른쪽 위 밖에서 날아 들어온다
       this.pos.set(this.w + 80, 40, 0);
@@ -639,7 +641,7 @@ export class ParrotController {
     // 먼저 대략적인 거리로 걸러 레이캐스트를 아낀다
     if (Math.hypot(x - this.pos.x, y - (this.pos.y - 30)) > 110) return null;
     this.raycaster.setFromCamera(new THREE.Vector2((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1), this.camera);
-    const hits = this.raycaster.intersectObject(this.model, true);
+    const hits = this.raycaster.intersectObject(this.model, true).filter(h=>!h.object.userData.accessory);
     if (!hits.length) return null;
     const h = hits[0], name = h.object.name.toLowerCase();
     if (/feet|claw|beak/.test(name)) return 'dislike';
